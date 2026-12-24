@@ -263,7 +263,7 @@ export async function createMainWindow() {
     skipTaskbar: shouldMinimizeToTray(),
     alwaysOnTop: Boolean(settings.clippyAlwaysOnTop),
     webPreferences: {
-      preload: path.join(__dirname, "preload.js"),
+      preload: path.join(__dirname, "preload.cjs"),
     },
   });
   setMainWindowAlwaysOnTop(settings.clippyAlwaysOnTop);

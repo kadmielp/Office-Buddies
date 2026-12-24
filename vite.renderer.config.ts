@@ -6,4 +6,6 @@ import react from "@vitejs/plugin-react";
 export default defineConfig({
   root: path.resolve(__dirname),
   plugins: [react()],
+  // Lightning CSS (the default) rejects a media query in 98.css.
+  build: { cssMinify: "esbuild" },
 });

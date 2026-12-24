@@ -1,3 +1,5 @@
+import type { HandsTaskUpdate } from "../shared/computer-use";
+import type { PointDirection } from "../shared/point-placement";
 import type { VoiceStatus, VoiceTranscription } from "../shared/voice";
 import {
   IntegrationConfig,
@@ -157,6 +159,13 @@ export type ClippyApi = {
   abortRemoteProvider: (requestUUID: string) => void;
   // Computer use: whether the native hands helper is present (Windows)
   isHandsAvailable: () => Promise<boolean>;
+  stopHandsTasks: () => Promise<void>;
+  // Moves the buddy next to the control its pending request is about
+  pointAt: (
+    requestId: string,
+    character: { width: number; height: number },
+  ) => Promise<PointDirection | null>;
+  onHandsTask: (callback: (update: HandsTaskUpdate) => void) => () => void;
   // Voice input: local speech-to-text (whisper.cpp)
   getVoiceStatus: () => Promise<VoiceStatus>;
   downloadVoiceModel: () => Promise<void>;
@@ -196,7 +205,11 @@ export type ClippyApi = {
     id: string,
     answers: AgentQuestionAnswers,
   ) => Promise<void>;
-  decideAgentPermission: (id: string, allow: boolean) => Promise<void>;
+  decideAgentPermission: (
+    id: string,
+    allow: boolean,
+    forTask?: boolean,
+  ) => Promise<void>;
   handOffAgentQueueItem: (id: string) => Promise<void>;
   onAgentQueueUpdated: (callback: (update: AgentQueueUpdate) => void) => void;
   offAgentQueueUpdated: () => void;

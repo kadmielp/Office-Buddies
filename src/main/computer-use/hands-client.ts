@@ -9,8 +9,27 @@ import { getLogger } from "../logger";
 // The native helper (tools/buddy-hands) runs once and answers JSON lines, so
 // each action skips the 0.4 s it takes to start the CLR and UI Automation.
 
+// What the user must allow before an action runs.
+export interface AllowRequest {
+  // The exact target. Passing it back as approved runs the action on that one.
+  key: string;
+  verb: string;
+  label: string;
+  app?: string;
+  window?: string;
+  // x, y, width, height in physical pixels.
+  rect?: [number, number, number, number] | null;
+  // Set when the action opens this web address.
+  address?: string | null;
+  // For Enter: the field that has the focus.
+  field?: string | null;
+  // Everything that would be in the field, not only what is typed now.
+  text?: string | null;
+}
+
 export interface HandsResult {
   ok: boolean;
+  allow?: AllowRequest;
   // Reads (see, read, windows, open, show) answer with text.
   text?: string;
   // Actions (click, type, press) answer with what they did and the new state.
@@ -27,7 +46,11 @@ let helper: ChildProcessWithoutNullStreams | null = null;
 let nextId = 1;
 const pending = new Map<
   number,
-  { resolve: (result: HandsResult) => void; timer: NodeJS.Timeout }
+  {
+    resolve: (result: HandsResult) => void;
+    timer: NodeJS.Timeout;
+    child: ChildProcessWithoutNullStreams;
+  }
 >();
 // One action at a time: the helper is single-threaded and so is the screen.
 let queue: Promise<unknown> = Promise.resolve();
@@ -79,6 +102,8 @@ function start(): ChildProcessWithoutNullStreams {
     getLogger().info(`buddy-hands exited (${code})`);
     if (helper === child) helper = null;
     for (const [id, entry] of pending) {
+      // A stopped helper may exit after the next one has started.
+      if (entry.child !== child) continue;
       clearTimeout(entry.timer);
       entry.resolve({ ok: false, error: "The hands helper stopped." });
       pending.delete(id);
@@ -91,15 +116,14 @@ function start(): ChildProcessWithoutNullStreams {
 
 export function callHands(
   args: string[],
-  options: { allowRisky?: boolean } = {},
+  options: { allowRisky?: boolean; ask?: boolean; approved?: string } = {},
 ): Promise<HandsResult> {
   const run = () =>
     new Promise<HandsResult>((resolve) => {
       if (!isHandsAvailable()) {
         resolve({
           ok: false,
-          error:
-            'The hands helper is missing. Run "npm run build:hands" and restart.',
+          error: "The part of Office Buddies that uses apps is missing.",
         });
         return;
       }
@@ -113,10 +137,8 @@ export function callHands(
         resolve({ ok: false, error: "The app did not respond in time." });
       }, REQUEST_TIMEOUT_MS);
 
-      pending.set(id, { resolve, timer });
-      child.stdin.write(
-        JSON.stringify({ id, args, allowRisky: !!options.allowRisky }) + "\n",
-      );
+      pending.set(id, { resolve, timer, child });
+      child.stdin.write(JSON.stringify({ id, args, ...options }) + "\n");
     });
 
   const result = queue.then(run, run);

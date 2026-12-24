@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import {
   AgentQuestionAnswers,
   AgentQueueItem,
 } from "../../../shared/agent-events";
+import { NONE_OF_THESE } from "../../../shared/computer-use";
 import { clippyApi } from "../../clippyApi";
 import { Checkbox } from "../../ui/Checkbox";
 
@@ -129,6 +130,7 @@ const AgentQuestionCard: React.FC<AgentQueueCardProps> = ({
           )}
         </div>
         <p className="buddy-agent-question-text">{current.question}</p>
+        <TimeLeft item={item} />
       </div>
       <div className="buddy-speech-options buddy-agent-question-options">
         {current.multiSelect ? (
@@ -177,7 +179,17 @@ const AgentQuestionCard: React.FC<AgentQueueCardProps> = ({
             </button>
           ))
         )}
-        {item.source !== "buddy" && <HandoffOption item={item} />}
+        {item.source === "buddy" ? (
+          <button
+            className="buddy-speech-option"
+            onClick={() => submit(NONE_OF_THESE)}
+          >
+            <span className="buddy-speech-option-dot" />
+            {NONE_OF_THESE}
+          </button>
+        ) : (
+          <HandoffOption item={item} />
+        )}
       </div>
       {total > 1 && (
         <div className="buddy-agent-card-actions">
@@ -224,6 +236,7 @@ const AgentPermissionCard: React.FC<AgentQueueCardProps> = ({
             {permission.detail}
           </pre>
         )}
+        <TimeLeft item={item} />
       </div>
       <div className="buddy-speech-options buddy-agent-question-options">
         <button
@@ -233,6 +246,16 @@ const AgentPermissionCard: React.FC<AgentQueueCardProps> = ({
           <span className="buddy-speech-option-dot" />
           Allow
         </button>
+        {item.source === "buddy" && (
+          <button
+            className="buddy-speech-option"
+            title="Don't ask again about this same action until this task ends"
+            onClick={() => clippyApi.decideAgentPermission(item.id, true, true)}
+          >
+            <span className="buddy-speech-option-dot" />
+            Allow this for the whole task
+          </button>
+        )}
         <button
           className="buddy-speech-option"
           onClick={() => clippyApi.decideAgentPermission(item.id, false)}
@@ -254,6 +277,26 @@ const AgentPermissionCard: React.FC<AgentQueueCardProps> = ({
       )}
       <div className="buddy-speech-tail" />
     </div>
+  );
+};
+
+// The buddy's own requests count silence as a no, so say when that happens.
+const TimeLeft: React.FC<{ item: AgentQueueItem }> = ({ item }) => {
+  const [now, setNow] = useState(Date.now);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  if (item.source !== "buddy" || !item.expiresAt) return null;
+
+  const seconds = Math.max(0, Math.ceil((item.expiresAt - now) / 1000));
+  return (
+    // Not announced every second inside the card's live region.
+    <p className="buddy-agent-permission-description" aria-live="off">
+      No answer in {seconds} s counts as no.
+    </p>
   );
 };
 

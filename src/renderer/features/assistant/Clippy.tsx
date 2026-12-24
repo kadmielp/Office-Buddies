@@ -23,15 +23,31 @@ import {
 } from "../../../types/interfaces";
 import { Message } from "../chat/Message";
 import { streamAssistantReply } from "../../helpers/stream-assistant-reply";
+import {
+  createAnimationResolver,
+  parseAnimationContent,
+} from "../../helpers/animation-keys";
 import { abortProviderRequest } from "../../ai-provider-client";
 import { getThemeIcons } from "../../theme/theme";
 import { AgentQueueCard } from "../agents/AgentQueueCard";
-import { ReplyContent } from "../chat/ReplyContent";
+import {
+  CONTINUE_PROMPT,
+  markdownComponents,
+  ReplyContent,
+} from "../chat/ReplyContent";
+import { HandsToggle } from "../chat/HandsToggle";
 import { MicButton, VoiceError } from "../../voice/MicButton";
 import { useVoiceInput } from "../../voice/useVoiceInput";
 import { isRecording } from "../../voice/recorder";
 import { toggleChatVoice } from "../../voice/shortcut-bus";
 import { setBuddyRequest } from "../../helpers/buddy-request";
+import { useHandsTask } from "../../helpers/hands-task";
+import {
+  HANDS_STOP_SHORTCUT,
+  isHandsActive,
+  splitSteps,
+} from "../../../shared/computer-use";
+import type { PointDirection } from "../../../shared/point-placement";
 import type {
   AgentEventKind,
   AgentQueueItem,
@@ -49,6 +65,14 @@ const SPEECH_BUBBLE_PADDING_WIDTH = 220;
 const SPEECH_BUBBLE_PADDING_HEIGHT = 340;
 const MINI_CHAT_PADDING_WIDTH = 400;
 const MINI_CHAT_PADDING_HEIGHT = 540;
+// Where the target is on the screen, to the animation that points there. The
+// animations are named from the character's side: its left is our right.
+const POINT_ANIMATIONS: Record<PointDirection, string[]> = {
+  left: ["GestureRight", "LookRight"],
+  right: ["GestureLeft", "LookLeft"],
+  up: ["GestureUp", "LookUp"],
+  down: ["GestureDown", "LookDown"],
+};
 
 type MiniChatScreenshot = {
   dataUrl: string;
@@ -301,8 +325,18 @@ export function Clippy() {
     }
   }, [miniChatScrollKey, isMiniChatOpen]);
   const isMiniChatBusy = status === "thinking" || status === "responding";
+  // A task started from the chat goes on when that window is closed: the balloon
+  // then shows what it does and how to stop it.
+  const handsTask = useHandsTask();
+  const isTaskInBalloon =
+    !!handsTask &&
+    !isMiniChatOpen &&
+    !(isChatWindowOpen && handsTask.chatVisible);
   const isBalloonBusy =
-    isMiniChatOpen || Boolean(buddySpeech) || Boolean(proactiveSpeech);
+    isMiniChatOpen ||
+    isTaskInBalloon ||
+    Boolean(buddySpeech) ||
+    Boolean(proactiveSpeech);
   // Agent requests never take over the balloon; they wait until it is idle.
   const agentCardIndex = Math.max(
     0,
@@ -649,124 +683,127 @@ export function Clippy() {
     }
   }, [isCapturingMiniChatScreenshot, isMiniChatOpen]);
 
-  const sendMiniChatMessage = useCallback(async () => {
-    const trimmedMessage = miniChatInput.trim();
-    const screenshotCount = miniChatScreenshots.length;
-    const prompt = buildMiniChatPrompt(trimmedMessage, screenshotCount);
+  const sendMiniChatMessage = useCallback(
+    async (text?: string) => {
+      const trimmedMessage = (text ?? miniChatInput).trim();
+      const screenshotCount = miniChatScreenshots.length;
+      const prompt = buildMiniChatPrompt(trimmedMessage, screenshotCount);
 
-    if ((!trimmedMessage && screenshotCount === 0) || status !== "idle") {
-      return;
-    }
+      if ((!trimmedMessage && screenshotCount === 0) || status !== "idle") {
+        return;
+      }
 
-    const visibleContent =
-      trimmedMessage ||
-      (screenshotCount > 0
-        ? `Attached ${screenshotCount} screenshot${screenshotCount === 1 ? "" : "s"}.`
-        : "");
+      const visibleContent =
+        trimmedMessage ||
+        (screenshotCount > 0
+          ? `Attached ${screenshotCount} screenshot${screenshotCount === 1 ? "" : "s"}.`
+          : "");
 
-    const userMessage: MiniChatMessage = {
-      id: crypto.randomUUID(),
-      content: visibleContent,
-      imageDataUrls: miniChatScreenshots.map(
-        (screenshot) => screenshot.dataUrl,
-      ),
-      sender: "user",
-      createdAt: Date.now(),
-      screenshots: miniChatScreenshots,
-      promptContent: prompt,
-    };
+      const userMessage: MiniChatMessage = {
+        id: crypto.randomUUID(),
+        content: visibleContent,
+        imageDataUrls: miniChatScreenshots.map(
+          (screenshot) => screenshot.dataUrl,
+        ),
+        sender: "user",
+        createdAt: Date.now(),
+        screenshots: miniChatScreenshots,
+        promptContent: prompt,
+      };
 
-    const history = [
-      ...messages,
-      ...miniChatMessages.map((message) => ({
-        id: message.id,
-        content:
-          message.promptContent ||
-          message.content ||
-          ((message.screenshots?.length || 0) > 0
-            ? `The user attached ${message.screenshots?.length} screenshot${message.screenshots?.length === 1 ? "" : "s"} from the current display.`
-            : ""),
-        imageDataUrls: message.imageDataUrls,
-        sender: message.sender,
-        createdAt: message.createdAt,
-      })),
-      userMessage,
-    ];
+      const history = [
+        ...messages,
+        ...miniChatMessages.map((message) => ({
+          id: message.id,
+          content:
+            message.promptContent ||
+            message.content ||
+            ((message.screenshots?.length || 0) > 0
+              ? `The user attached ${message.screenshots?.length} screenshot${message.screenshots?.length === 1 ? "" : "s"} from the current display.`
+              : ""),
+          imageDataUrls: message.imageDataUrls,
+          sender: message.sender,
+          createdAt: message.createdAt,
+        })),
+        userMessage,
+      ];
 
-    setMiniChatMessages((prevMessages) => [...prevMessages, userMessage]);
-    setMiniChatInput("");
-    setMiniChatStreamingContent("");
-    setMiniChatScreenshots([]);
-    setStatus("thinking");
-
-    try {
-      const requestUUID = crypto.randomUUID();
-      miniChatRequestRef.current = requestUUID;
-      const reply = await streamAssistantReply({
-        settings: {
-          ...settings,
-          useKnowledgeAtStart: isMiniChatKnowledgeEnabled,
-        },
-        selectedAgent,
-        history,
-        input: prompt,
-        requestUUID,
-        hands: !!settings.handsEnabled,
-        onResponding: () => setStatus("responding"),
-        onChunk: (content) => setMiniChatStreamingContent(content),
-        onAnimationKey: (animationKey) => setAnimationKey(animationKey),
-      });
-
-      // Stopped before any text arrived: there is nothing to show.
-      if (!reply.content.trim()) return;
-
-      setMiniChatMessages((prevMessages) => [
-        ...prevMessages,
-        {
-          id: crypto.randomUUID(),
-          content: reply.content,
-          sender: "clippy",
-          createdAt: Date.now(),
-          references: reply.references,
-        },
-      ]);
-    } catch (error) {
-      console.error(error);
-
-      const errorMessage =
-        error instanceof Error
-          ? error.message
-          : "Unknown error while contacting remote provider.";
-
-      setMiniChatMessages((prevMessages) => [
-        ...prevMessages,
-        {
-          id: crypto.randomUUID(),
-          content: `Falha ao obter resposta: ${errorMessage}`,
-          sender: "clippy",
-          createdAt: Date.now(),
-        },
-      ]);
-    } finally {
-      miniChatRequestRef.current = null;
+      setMiniChatMessages((prevMessages) => [...prevMessages, userMessage]);
+      setMiniChatInput("");
       setMiniChatStreamingContent("");
-      setStatus("idle");
-      requestAnimationFrame(() => {
-        miniChatInputRef.current?.focus();
-      });
-    }
-  }, [
-    messages,
-    miniChatInput,
-    miniChatMessages,
-    miniChatScreenshots,
-    isMiniChatKnowledgeEnabled,
-    selectedAgent,
-    setAnimationKey,
-    setStatus,
-    settings,
-    status,
-  ]);
+      setMiniChatScreenshots([]);
+      setStatus("thinking");
+
+      try {
+        const requestUUID = crypto.randomUUID();
+        miniChatRequestRef.current = requestUUID;
+        const reply = await streamAssistantReply({
+          settings: {
+            ...settings,
+            useKnowledgeAtStart: isMiniChatKnowledgeEnabled,
+          },
+          selectedAgent,
+          history,
+          input: prompt,
+          requestUUID,
+          hands: isHandsActive(settings),
+          onResponding: () => setStatus("responding"),
+          onChunk: (content) => setMiniChatStreamingContent(content),
+          onAnimationKey: (animationKey) => setAnimationKey(animationKey),
+        });
+
+        // Stopped before any text arrived: there is nothing to show.
+        if (!reply.content.trim()) return;
+
+        setMiniChatMessages((prevMessages) => [
+          ...prevMessages,
+          {
+            id: crypto.randomUUID(),
+            content: reply.content,
+            sender: "clippy",
+            createdAt: Date.now(),
+            references: reply.references,
+          },
+        ]);
+      } catch (error) {
+        console.error(error);
+
+        const errorMessage =
+          error instanceof Error
+            ? error.message
+            : "Unknown error while contacting remote provider.";
+
+        setMiniChatMessages((prevMessages) => [
+          ...prevMessages,
+          {
+            id: crypto.randomUUID(),
+            content: `I couldn't get a reply. ${errorMessage}`,
+            sender: "clippy",
+            createdAt: Date.now(),
+          },
+        ]);
+      } finally {
+        miniChatRequestRef.current = null;
+        setMiniChatStreamingContent("");
+        setStatus("idle");
+        requestAnimationFrame(() => {
+          miniChatInputRef.current?.focus();
+        });
+      }
+    },
+    [
+      messages,
+      miniChatInput,
+      miniChatMessages,
+      miniChatScreenshots,
+      isMiniChatKnowledgeEnabled,
+      selectedAgent,
+      setAnimationKey,
+      setStatus,
+      settings,
+      status,
+    ],
+  );
 
   useEffect(() => {
     if (selectedAgent === displayedAgent) {
@@ -994,18 +1031,63 @@ export function Clippy() {
     clippyApi.getAgentQueue().then(setAgentQueue).catch(console.error);
   }, []);
 
-  const showAgentQueue = useCallback(() => {
-    clearSpeechTimeout();
-    setIsMiniChatOpen(false);
-    setBuddySpeech(null);
-    setProactiveSpeech(null);
-  }, [clearSpeechTimeout]);
-
   const scheduleProactiveSpeechDismiss = useCallback(() => {
     clearSpeechTimeout();
     speechTimeoutRef.current = window.setTimeout(() => {
       setProactiveSpeech(null);
     }, 30000);
+  }, [clearSpeechTimeout]);
+
+  // The end of a task nobody was watching in a chat.
+  const isTaskWatchedRef = useRef(true);
+  isTaskWatchedRef.current = isChatWindowOpen || isMiniChatOpen;
+  useEffect(
+    () =>
+      clippyApi.onHandsTask(({ task, reply }) => {
+        if (task || !reply || isTaskWatchedRef.current) return;
+
+        const { text } = parseAnimationContent(
+          reply,
+          createAnimationResolver(getChatAnimationKeys(selectedAgent)),
+          { final: true },
+        );
+        const { answer } = splitSteps(text);
+        if (answer) {
+          setProactiveSpeech({ message: answer });
+          scheduleProactiveSpeechDismiss();
+        }
+      }),
+    [selectedAgent, scheduleProactiveSpeechDismiss],
+  );
+
+  // Stand next to the control the buddy asks about, and point at it.
+  const pointingFor = buddyRequest?.permission?.target ? buddyRequest.id : null;
+  const pointingSince = buddyRequest?.receivedAt;
+  useEffect(() => {
+    if (!pointingFor) return;
+
+    // Once the window has grown to fit the balloon.
+    const timer = window.setTimeout(async () => {
+      const direction = await clippyApi.pointAt(pointingFor, {
+        width: agentPack.frameWidth + WINDOW_PADDING_WIDTH,
+        height: agentPack.frameHeight + WINDOW_PADDING_HEIGHT,
+      });
+      const gesture =
+        direction &&
+        findFirstAnimationKey(
+          agentPack.animations,
+          POINT_ANIMATIONS[direction],
+        );
+      if (gesture) setManualAnimationKey(gesture);
+    }, 200);
+    return () => window.clearTimeout(timer);
+  }, [pointingFor, pointingSince, agentPack]);
+
+  const showAgentQueue = useCallback(() => {
+    clearSpeechTimeout();
+    setIsMiniChatOpen(false);
+    setBuddySpeech(null);
+    setProactiveSpeech(null);
   }, [clearSpeechTimeout]);
 
   const closeProactiveSpeech = useCallback(() => {
@@ -1518,7 +1600,7 @@ export function Clippy() {
               ref={miniChatLogRef}
             >
               <>
-                {displayedMiniChatMessages.map((message) => (
+                {displayedMiniChatMessages.map((message, index) => (
                   <div
                     key={message.id}
                     className={`buddy-mini-chat-message ${message.sender === "user" ? "is-user" : "is-assistant"}`}
@@ -1546,6 +1628,12 @@ export function Clippy() {
                         <ReplyContent
                           content={message.content}
                           live={message.id === "mini-chat-streaming"}
+                          onContinue={
+                            status === "idle" &&
+                            index === displayedMiniChatMessages.length - 1
+                              ? () => void sendMiniChatMessage(CONTINUE_PROMPT)
+                              : undefined
+                          }
                         />
                       )}
                       {message.references && message.references.length > 0 && (
@@ -1673,34 +1761,37 @@ export function Clippy() {
             className="buddy-mini-chat-voice-error"
           />
           <div className="buddy-mini-chat-footer">
-            {hasMiniChatKnowledge && (
+            {(hasMiniChatKnowledge || settings.handsEnabled) && (
               <div className="buddy-mini-chat-options">
-                <button
-                  type="button"
-                  className={`buddy-mini-chat-option-pill${
-                    isMiniChatKnowledgeEnabled ? " is-active" : ""
-                  }`}
-                  aria-pressed={isMiniChatKnowledgeEnabled}
-                  title={
-                    isMiniChatKnowledgeEnabled
-                      ? "Knowledge mode is on for mini chat"
-                      : "Knowledge mode is off for mini chat"
-                  }
-                  onClick={() => {
-                    void clippyApi.setState(
-                      "settings.useKnowledgeInMiniChat",
-                      !isMiniChatKnowledgeEnabled,
-                    );
-                  }}
-                >
-                  <span
-                    className={`buddy-mini-chat-option-indicator${
+                <HandsToggle disabled={isMiniChatBusy} />
+                {hasMiniChatKnowledge && (
+                  <button
+                    type="button"
+                    className={`buddy-mini-chat-option-pill${
                       isMiniChatKnowledgeEnabled ? " is-active" : ""
                     }`}
-                    aria-hidden="true"
-                  />
-                  <span>Knowledge</span>
-                </button>
+                    aria-pressed={isMiniChatKnowledgeEnabled}
+                    title={
+                      isMiniChatKnowledgeEnabled
+                        ? "Knowledge mode is on for mini chat"
+                        : "Knowledge mode is off for mini chat"
+                    }
+                    onClick={() => {
+                      void clippyApi.setState(
+                        "settings.useKnowledgeInMiniChat",
+                        !isMiniChatKnowledgeEnabled,
+                      );
+                    }}
+                  >
+                    <span
+                      className={`buddy-mini-chat-option-indicator${
+                        isMiniChatKnowledgeEnabled ? " is-active" : ""
+                      }`}
+                      aria-hidden="true"
+                    />
+                    <span>Knowledge</span>
+                  </button>
+                )}
               </div>
             )}
             {isMiniChatBusy ? (
@@ -1745,98 +1836,122 @@ export function Clippy() {
           <div className="buddy-speech-tail" />
         </div>
       )}
-      {!isMiniChatOpen && !buddyRequest && proactiveSpeech && (
+      {isTaskInBalloon && !buddyRequest && (
         <div className="buddy-speech app-no-drag" aria-live="polite">
-          <button
-            className="buddy-speech-close"
-            aria-label="Close message"
-            onClick={closeProactiveSpeech}
-          >
-            <span className="buddy-speech-close-glyph" aria-hidden="true">
-              x
-            </span>
-          </button>
           <div className="buddy-speech-content">
-            <Markdown
-              components={{
-                a: ({ node, ...props }) => (
-                  <a target="_blank" rel="noopener noreferrer" {...props} />
-                ),
-              }}
-            >
-              {proactiveSpeech.message}
-            </Markdown>
+            <p>{handsTask.step}…</p>
           </div>
-          <div
-            className="buddy-speech-options"
-            style={{
-              display: "flex",
-              flexDirection: "column",
-              alignItems: "flex-start",
-              gap: "8px",
-            }}
-          >
-            {proactiveSpeech.actions &&
-              proactiveSpeech.actions.map((action, idx) => (
-                <button
-                  key={idx}
-                  className="buddy-speech-option"
-                  style={{
-                    width: "100%",
-                    textAlign: "left",
-                    justifyContent: "flex-start",
-                    padding: "2px 4px",
-                  }}
-                  onClick={() => {
-                    setProactiveSpeech({
-                      message: "Sending to Zero...",
-                      actions: [],
-                      loop: false,
-                    });
-                    setManualAnimationKey("SendMail");
-                    clippyApi.sendProactiveAction("proactive", action.action);
-                  }}
-                >
-                  <span className="buddy-speech-option-dot" />
-                  {action.label}
-                </button>
-              ))}
-            {(proactiveSpeech.actions?.length ?? 0) > 0 && (
-              <div
-                style={{
-                  borderTop: "1px solid rgba(0,0,0,0.1)",
-                  width: "100%",
-                  margin: "4px 0",
-                }}
-              />
-            )}
+          <div className="buddy-speech-options buddy-agent-question-options">
             <button
               className="buddy-speech-option"
-              style={{
-                width: "100%",
-                textAlign: "left",
-                justifyContent: "flex-start",
-                padding: "2px 4px",
-              }}
+              onClick={() => clippyApi.stopHandsTasks()}
+            >
+              <span className="buddy-speech-option-dot" />
+              Stop{handsTask.stopKey ? ` (${HANDS_STOP_SHORTCUT})` : ""}
+            </button>
+            <button
+              className="buddy-speech-option"
               onClick={() => {
-                clippyApi.sendProactiveAction("proactive", "open_chat");
-                setProactiveSpeech(null);
-                setManualAnimationKey("SendMail");
-                setIsChatWindowOpen(true);
                 setCurrentView("chat");
+                setIsChatWindowOpen(true);
               }}
             >
-              <span
-                className="buddy-speech-option-dot"
-                style={{ backgroundColor: "#808080" }}
-              />
-              Open in chat
+              <span className="buddy-speech-option-dot" />
+              Show the chat
             </button>
           </div>
           <div className="buddy-speech-tail" />
         </div>
       )}
-      {!isMiniChatOpen && !buddyRequest && buddySpeech && (
+      {!isMiniChatOpen &&
+        !isTaskInBalloon &&
+        !buddyRequest &&
+        proactiveSpeech && (
+          <div className="buddy-speech app-no-drag" aria-live="polite">
+            <button
+              className="buddy-speech-close"
+              aria-label="Close message"
+              onClick={closeProactiveSpeech}
+            >
+              <span className="buddy-speech-close-glyph" aria-hidden="true">
+                x
+              </span>
+            </button>
+            <div className="buddy-speech-content">
+              <Markdown components={markdownComponents}>
+                {proactiveSpeech.message}
+              </Markdown>
+            </div>
+            <div
+              className="buddy-speech-options"
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "flex-start",
+                gap: "8px",
+              }}
+            >
+              {proactiveSpeech.actions &&
+                proactiveSpeech.actions.map((action, idx) => (
+                  <button
+                    key={idx}
+                    className="buddy-speech-option"
+                    style={{
+                      width: "100%",
+                      textAlign: "left",
+                      justifyContent: "flex-start",
+                      padding: "2px 4px",
+                    }}
+                    onClick={() => {
+                      setProactiveSpeech({
+                        message: "Sending to Zero...",
+                        actions: [],
+                        loop: false,
+                      });
+                      setManualAnimationKey("SendMail");
+                      clippyApi.sendProactiveAction("proactive", action.action);
+                    }}
+                  >
+                    <span className="buddy-speech-option-dot" />
+                    {action.label}
+                  </button>
+                ))}
+              {(proactiveSpeech.actions?.length ?? 0) > 0 && (
+                <div
+                  style={{
+                    borderTop: "1px solid rgba(0,0,0,0.1)",
+                    width: "100%",
+                    margin: "4px 0",
+                  }}
+                />
+              )}
+              <button
+                className="buddy-speech-option"
+                style={{
+                  width: "100%",
+                  textAlign: "left",
+                  justifyContent: "flex-start",
+                  padding: "2px 4px",
+                }}
+                onClick={() => {
+                  clippyApi.sendProactiveAction("proactive", "open_chat");
+                  setProactiveSpeech(null);
+                  setManualAnimationKey("SendMail");
+                  setIsChatWindowOpen(true);
+                  setCurrentView("chat");
+                }}
+              >
+                <span
+                  className="buddy-speech-option-dot"
+                  style={{ backgroundColor: "#808080" }}
+                />
+                Open in chat
+              </button>
+            </div>
+            <div className="buddy-speech-tail" />
+          </div>
+        )}
+      {!isMiniChatOpen && !isTaskInBalloon && !buddyRequest && buddySpeech && (
         <div className="buddy-speech app-no-drag" aria-live="polite">
           <button
             className="buddy-speech-close"
@@ -1848,13 +1963,7 @@ export function Clippy() {
             </span>
           </button>
           <div className="buddy-speech-content">
-            <Markdown
-              components={{
-                a: ({ node, ...props }) => (
-                  <a target="_blank" rel="noopener noreferrer" {...props} />
-                ),
-              }}
-            >
+            <Markdown components={markdownComponents}>
               {buddySpeech.speech}
             </Markdown>
           </div>

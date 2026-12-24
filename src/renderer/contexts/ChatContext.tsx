@@ -120,6 +120,9 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       clippyAlwaysOnTop: _clippyAlwaysOnTop,
       chatAlwaysOnTop: _chatAlwaysOnTop,
       uiDesign: _uiDesign,
+      handsEnabled: _handsEnabled,
+      handsAsk: _handsAsk,
+      useHandsInChat: _useHandsInChat,
       ...modelSettings
     } = mainChatSettings;
     return JSON.stringify(modelSettings);

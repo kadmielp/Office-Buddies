@@ -109,7 +109,11 @@ export function answerAgentQuestion(id: string, answers: AgentQuestionAnswers) {
   removeItem(id);
 }
 
-export function decideAgentPermission(id: string, allow: boolean) {
+export function decideAgentPermission(
+  id: string,
+  allow: boolean,
+  forTask = false,
+) {
   const item = queue.get(id);
   const pending = pendingRequests.get(id);
 
@@ -117,7 +121,7 @@ export function decideAgentPermission(id: string, allow: boolean) {
     return;
   }
 
-  settleRequest(id, pending.adapter.decidePermission(item, allow));
+  settleRequest(id, pending.adapter.decidePermission(item, allow, forTask));
   removeItem(id);
 }
 
@@ -190,7 +194,7 @@ const inAppAdapter: AgentAdapter = {
   label: "Office Buddies",
   normalize: () => null,
   answerQuestion: (_item, _toolInput, answers) => ({ answers }),
-  decidePermission: (_item, allow) => ({ allow }),
+  decidePermission: (_item, allow, forTask) => ({ allow, forTask }),
   sessionUrl: () => null,
 };
 

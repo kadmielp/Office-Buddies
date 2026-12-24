@@ -12,7 +12,13 @@ export interface Message extends MessageRecord {
   sender: "user" | "clippy";
 }
 
-export function Message({ message }: { message: Message }) {
+export function Message({
+  message,
+  onContinue,
+}: {
+  message: Message;
+  onContinue?: () => void;
+}) {
   const { settings } = useSharedState();
   const themeIcons = getThemeIcons(settings.uiDesign);
   const isUser = message.sender === "user";
@@ -36,6 +42,7 @@ export function Message({ message }: { message: Message }) {
           <ReplyContent
             content={message.content || ""}
             live={message.id === "streaming"}
+            onContinue={onContinue}
           />
         )}
         {!isUser && message.actions && message.actions.length > 0 && (

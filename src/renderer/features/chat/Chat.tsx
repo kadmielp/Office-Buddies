@@ -3,6 +3,9 @@ import { useEffect, useRef, useState } from "react";
 import { Message } from "./Message";
 import { ChatInput } from "./ChatInput";
 import { ModelStatusField } from "./ModelStatusField";
+import { CONTINUE_PROMPT } from "./ReplyContent";
+import { isHandsActive, splitSteps } from "../../../shared/computer-use";
+import { useHandsTask } from "../../helpers/hands-task";
 import { useChat } from "../../contexts/ChatContext";
 import { useSharedState } from "../../contexts/SharedStateContext";
 import { useBubbleView } from "../../contexts/BubbleViewContext";
@@ -26,6 +29,7 @@ export function Chat() {
   const { setCurrentView } = useBubbleView();
   const transcriptRef = useRef<HTMLDivElement>(null);
   const buddyRequest = useBuddyRequest();
+  const handsTask = useHandsTask();
   const [streamingMessageContent, setStreamingMessageContent] =
     useState<string>("");
 
@@ -41,11 +45,15 @@ export function Chat() {
   const agentName = settings.selectedAgent || "Clippy";
   const statusText = !isModelLoaded
     ? "Waiting for a model to load..."
-    : status === "thinking"
-      ? `${agentName} is thinking...`
-      : status === "responding"
-        ? `${agentName} is typing a message...`
-        : "Ready";
+    : buddyRequest
+      ? `${agentName} is waiting for your answer`
+      : handsTask
+        ? `${agentName} is using ${handsTask.app || "this PC"}...`
+        : status === "thinking"
+          ? `${agentName} is thinking...`
+          : status === "responding"
+            ? `${agentName} is typing a message...`
+            : "Ready";
 
   const lastUserIndex = messages
     .map(({ sender }) => sender)
@@ -112,7 +120,7 @@ export function Chat() {
         history,
         input: userMessage.content || "",
         requestUUID,
-        hands: !!settings.handsEnabled,
+        hands: isHandsActive(settings),
         onResponding: () => setStatus("responding"),
         onChunk: (content) => setStreamingMessageContent(content),
         onAnimationKey: (animationKey) => setAnimationKey(animationKey),
@@ -121,6 +129,15 @@ export function Chat() {
       // An abort also ends up here, possibly with no text at all.
       if (!reply.content.trim()) {
         finishReply("The model returned an empty reply.");
+        return;
+      }
+
+      const { steps, outcome } = splitSteps(reply.content);
+      if (outcome === "stopped" && steps.length === 0) {
+        // Stopped from the balloon or the shortcut before it did anything.
+        setReply(
+          (current) => current && { ...current, pending: false, stopped: true },
+        );
         return;
       }
 
@@ -153,13 +170,30 @@ export function Chat() {
   return (
     <div className="chat-container">
       <div className="chat-transcript" ref={transcriptRef}>
-        {messages.map((message) => (
-          <Message key={message.id} message={message} />
+        {messages.map((message, index) => (
+          <Message
+            key={message.id}
+            message={message}
+            onContinue={
+              index === messages.length - 1 && status === "idle"
+                ? () => handleSendMessage(CONTINUE_PROMPT)
+                : undefined
+            }
+          />
         ))}
         {messages.length === 0 && !isBusy && (
           <BuddyChoices
             text="What would you like to do?"
             choices={[
+              ...(isHandsActive(settings)
+                ? [
+                    {
+                      label: "Turn on night light",
+                      onClick: () => handleSendMessage("Turn on night light."),
+                      disabled: !isModelLoaded || status !== "idle",
+                    },
+                  ]
+                : []),
               {
                 label: "Write a letter",
                 onClick: () => handleSendMessage("Help me write a letter."),

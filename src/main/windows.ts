@@ -487,6 +487,11 @@ export function getChatWindow(): BrowserWindow | undefined {
   return BrowserWindow.getAllWindows().find(isChatWindow);
 }
 
+export function isChatWindowShown(): boolean {
+  const window = getChatWindow();
+  return !!window && window.isVisible() && !window.isMinimized();
+}
+
 /**
  * Check if a window is a chat window
  *

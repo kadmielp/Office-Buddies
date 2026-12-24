@@ -9,6 +9,12 @@ All notable changes to this project will be documented in this file.
 - Empty chats open with the buddy asking what you would like to do, with a few options to click.
 - `New chat` in the chat window's title bar, and `Back` to return to the chat from Chats and Options.
 - `Try again` when a reply fails or is stopped before any text arrives.
+- Computer use: choose when the buddy asks first in Settings > Advanced: before risky actions (the default), before every action, or never.
+- Computer use: when the buddy needs your permission, it walks over to the button, points at it and puts a ring around it. The card asks in plain words ("Click "Delete" in Notepad?"), shows the time left, and can allow the same action for the rest of the task.
+- Computer use: a `Use this PC` switch beside the message box in both chats, to talk without the buddy touching your apps.
+- Computer use: `Ctrl+Alt+Esc` stops the buddy from any app, and a balloon shows the current step and `Stop` when the chat window is closed.
+- Computer use: `Continue` after a task that was stopped or failed, and `None of these` when the buddy asks you to choose.
+- Computer use: the buddy can scroll to reach things that are not on screen, and use right-click menus.
 
 ### Changed
 
@@ -16,11 +22,21 @@ All notable changes to this project will be documented in this file.
 - The message box, microphone and Send button are one field that grows as you write. Unsent text is kept while you visit Chats or Options.
 - The status bar shows a readable model name that opens the model settings.
 - The chat's title names the selected buddy, and `Abort` is now `Stop`.
+- Computer use: these now ask first as well: pressing Enter in a message or form, risky buttons in Portuguese, websites you didn't name, address bars, and opening terminals or unknown programs and files.
+- Computer use: each step shows while it happens instead of after it, and steps that failed or were not allowed say so.
+- Images in replies are shown as links instead of loading by themselves.
 
 ### Fixed
 
 - Stop works at once with Gemini and Maritaca, and in the mini chat while Knowledge is still loading.
 - The microphone icon was invisible in the Windows 98 theme.
+- Computer use: an approval now applies only to the exact button or field on the card. Before, a window that changed in the meantime could put something else in its place.
+- Computer use: when several buttons have the same name, the buddy no longer clicks the first one, and it no longer types if another window is in front.
+- Computer use: saying no stops the whole task, and a stopped, refused or failed task no longer shows a check mark.
+- Computer use: an error in the middle of a task no longer hides the steps already done.
+- Computer use: Gemini chats failed on every message while it was turned on.
+- Computer use: long tasks no longer overflow a local model's memory, and what the buddy types is no longer written to the log.
+- Errors in the mini chat are in English.
 
 ## [0.9.0] - 2026-11-11
 

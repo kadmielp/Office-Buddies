@@ -1,56 +1,72 @@
 import { useState } from "react";
 import Markdown from "react-markdown";
 
-// A computer-use reply streams its steps as "*▸ step*" lines before the
-// answer. Show one step at a time (the current one) while the buddy works,
-// a one-line summary once it is done, and the full list on click.
+import { splitSteps, StepStatus } from "../../../shared/computer-use";
 
-const STEP_LINE = /^\*▸ (.+)\*$/;
+// A computer-use reply streams its steps before the answer. Show one step at a
+// time (the current one) while the buddy works, a one-line summary once it is
+// over, and the full list on click.
 
-export function splitSteps(content: string): {
-  steps: string[];
-  answer: string;
-} {
-  const steps: string[] = [];
-  const lines = content.split("\n");
-  let index = 0;
+export const CONTINUE_PROMPT =
+  "Continue from where you stopped. First check what is already done, and don't do it again.";
 
-  for (; index < lines.length; index++) {
-    const line = lines[index].trim();
-    if (!line) continue;
-    const match = line.match(STEP_LINE);
-    if (!match) break;
-    steps.push(match[1].replace(/\\([*_`[\]])/g, "$1"));
-  }
+const STATUS_NOTES: Partial<Record<StepStatus, string>> = {
+  failed: "didn't work",
+  denied: "not allowed",
+  stopped: "stopped",
+};
 
-  return { steps, answer: lines.slice(index).join("\n").trim() };
-}
-
-const markdownComponents = {
+export const markdownComponents = {
   a: ({ node: _node, ...props }: any) => (
     <a target="_blank" rel="noopener noreferrer" {...props} />
+  ),
+  // Never loaded by itself: a web page the buddy read could make it "show" an
+  // image whose address carries what is on your screen.
+  img: ({ src, alt }: any) => (
+    <a target="_blank" rel="noopener noreferrer" href={src}>
+      {alt || "image"}
+    </a>
   ),
 };
 
 export function ReplyContent({
   content,
   live = false,
+  onContinue,
 }: {
   content: string;
   // Still streaming: the last step is the one in progress.
   live?: boolean;
+  // Offered when the task ended before it was done.
+  onContinue?: () => void;
 }) {
   const [expanded, setExpanded] = useState(false);
-  const { steps, answer } = splitSteps(content);
+  const { steps, outcome, answer } = splitSteps(content);
 
-  if (steps.length === 0) {
+  if (steps.length === 0 && !outcome) {
     return <Markdown components={markdownComponents}>{content}</Markdown>;
   }
 
-  const working = live && !answer;
+  if (steps.length === 0) {
+    return <p>Stopped.</p>;
+  }
+
+  const last = steps[steps.length - 1];
+  const working = live && !answer && !outcome;
+  const stopped = outcome === "stopped" || (!outcome && !answer);
+  const count = `${steps.length} step${steps.length === 1 ? "" : "s"}`;
   const summary = working
-    ? steps[steps.length - 1]
-    : `${steps.length} step${steps.length === 1 ? "" : "s"}`;
+    ? last.status === "running"
+      ? last.text
+      : "Working out the next step"
+    : stopped
+      ? `■ Stopped after ${count}`
+      : outcome === "unfinished"
+        ? `✗ Not finished · ${count}`
+        : `✓ ${count}`;
+  // After a "no", going on is the user's to ask for.
+  const canContinue =
+    onContinue && !working && !!outcome && last?.status !== "denied";
 
   return (
     <>
@@ -65,9 +81,7 @@ export function ReplyContent({
           <span className="reply-steps-chevron" aria-hidden="true">
             {expanded ? "▾" : "▸"}
           </span>
-          <span className="reply-steps-summary">
-            {working ? summary : `✓ ${summary}`}
-          </span>
+          <span className="reply-steps-summary">{summary}</span>
           {working && <span className="reply-steps-dots" aria-hidden="true" />}
           {working && steps.length > 1 && (
             <span className="reply-steps-count"> · step {steps.length}</span>
@@ -78,17 +92,30 @@ export function ReplyContent({
             {steps.map((step, index) => (
               <li
                 key={index}
-                className={
-                  working && index === steps.length - 1 ? "is-current" : ""
-                }
+                className={step.status === "running" ? "is-current" : ""}
               >
-                {step}
+                {step.text}
+                {STATUS_NOTES[step.status] && (
+                  <strong> ({STATUS_NOTES[step.status]})</strong>
+                )}
               </li>
             ))}
           </ol>
         )}
       </div>
       {answer && <Markdown components={markdownComponents}>{answer}</Markdown>}
+      {canContinue && (
+        <div className="chat-message-actions">
+          <button
+            type="button"
+            className="chat-message-action"
+            onClick={onContinue}
+          >
+            <span className="chat-message-action-dot" />
+            Continue
+          </button>
+        </div>
+      )}
     </>
   );
 }

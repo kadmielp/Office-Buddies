@@ -338,6 +338,19 @@ body {
   padding-left: 20px;
 }
 
+.chat-options:empty {
+  display: none;
+}
+
+.chat-options {
+  /* The balloon's colours, which the pill's theme styles expect. */
+  --buddy-frame-dark: #808080;
+  --buddy-ink: currentColor;
+  flex: none;
+  display: flex;
+  margin: 4px 0;
+}
+
 .chat-composer {
   display: flex;
   align-items: flex-end;

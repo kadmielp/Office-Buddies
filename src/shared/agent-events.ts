@@ -23,6 +23,9 @@ export interface AgentPermission {
   // What the tool will do, such as the command line or the file it edits.
   detail: string;
   description?: string;
+  // The control the buddy asks about, so it can point at it: x, y, width and
+  // height in physical pixels.
+  target?: [number, number, number, number];
 }
 
 export interface AgentQuestion {

@@ -7,6 +7,10 @@ import {
   warmVoice,
 } from "./voice/stt";
 import { isHandsAvailable } from "./computer-use/hands-client";
+import { pointAt } from "./computer-use/point";
+import { stopHandsTasks, trackHandsTask } from "./computer-use/task";
+import { errorText } from "./helpers/error-text";
+import { isHandsActive } from "../shared/computer-use";
 import {
   app,
   clipboard,
@@ -270,6 +274,12 @@ export function setupIpcListeners() {
   );
 
   ipcMain.handle(IpcMessages.HANDS_AVAILABLE, () => isHandsAvailable());
+  ipcMain.handle(IpcMessages.HANDS_STOP, () => stopHandsTasks());
+  ipcMain.handle(
+    IpcMessages.HANDS_POINT,
+    (_, requestId: string, character: { width: number; height: number }) =>
+      pointAt(requestId, character),
+  );
   ipcMain.handle(IpcMessages.VOICE_STATUS_GET, () => getVoiceStatus());
   ipcMain.handle(IpcMessages.VOICE_DOWNLOAD_MODEL, () => downloadVoiceModel());
   ipcMain.handle(IpcMessages.VOICE_WARM, () => warmVoice());
@@ -304,24 +314,28 @@ export function setupIpcListeners() {
         systemPrompt: string;
         history: ChatWithMessages["messages"];
         requestUUID: string;
-        // Let the buddy use the computer for this message (Settings > Advanced).
+        // Let the buddy use the PC for this message, when that is turned on.
         hands?: boolean;
       },
     ) => {
       const controller = new AbortController();
       promptAbortControllers.set(payload.requestUUID, controller);
+      let task: ReturnType<typeof trackHandsTask> | undefined;
+      let reply = "";
 
       try {
         const settings = getStateManager().getSettings();
-        const useHands =
-          payload.hands && settings.handsEnabled && isHandsAvailable();
-        const stream = useHands
+        if (payload.hands && isHandsActive(settings) && isHandsAvailable()) {
+          task = trackHandsTask(controller);
+        }
+        const stream = task
           ? runHandsTask({
               provider: payload.provider as any,
               settings,
               systemPrompt: payload.systemPrompt,
               history: payload.history,
               signal: controller.signal,
+              onStep: task.onStep,
             })
           : promptStreamingRemoteProvider({
               provider: payload.provider as any,
@@ -332,6 +346,7 @@ export function setupIpcListeners() {
             });
 
         for await (const chunk of stream) {
+          reply += chunk;
           event.reply(`clippy_ai_prompt_chunk_${payload.requestUUID}`, {
             chunk,
           });
@@ -343,18 +358,13 @@ export function setupIpcListeners() {
           // Aborted by the user: end the stream cleanly with what we have.
           event.reply(`clippy_ai_prompt_done_${payload.requestUUID}`);
         } else {
-          // Node's fetch only says "fetch failed"; the reason is in its cause.
-          const cause =
-            error instanceof Error && error.cause instanceof Error
-              ? `: ${error.cause.message}`
-              : "";
           getLogger().error("Prompt failed", error);
           event.reply(`clippy_ai_prompt_error_${payload.requestUUID}`, {
-            error:
-              (error instanceof Error ? error.message : String(error)) + cause,
+            error: errorText(error),
           });
         }
       } finally {
+        task?.finish(reply);
         promptAbortControllers.delete(payload.requestUUID);
       }
     },
@@ -393,8 +403,8 @@ export function setupIpcListeners() {
   );
   ipcMain.handle(
     IpcMessages.AGENT_QUEUE_DECIDE,
-    (_, id: string, allow: boolean) =>
-      decideAgentPermission(id, allow === true),
+    (_, id: string, allow: boolean, forTask?: boolean) =>
+      decideAgentPermission(id, allow === true, forTask === true),
   );
   ipcMain.handle(IpcMessages.AGENT_QUEUE_HANDOFF, (_, id: string) =>
     handOffAgentQueueItem(id),

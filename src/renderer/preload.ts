@@ -1,6 +1,7 @@
 // See the Electron documentation for details on how to use preload scripts:
 // https://www.electronjs.org/docs/latest/tutorial/process-model#preload-scripts
 
+import type { HandsTaskUpdate } from "../shared/computer-use";
 import type { VoiceStatus } from "../shared/voice";
 import { contextBridge, Data, ipcRenderer } from "electron";
 import { IpcMessages } from "../shared/ipc-messages";
@@ -230,6 +231,15 @@ const clippyApi: ClippyApi = {
     ipcRenderer.send(IpcMessages.AI_ABORT, requestUUID),
   isHandsAvailable: (): Promise<boolean> =>
     ipcRenderer.invoke(IpcMessages.HANDS_AVAILABLE),
+  stopHandsTasks: () => ipcRenderer.invoke(IpcMessages.HANDS_STOP),
+  pointAt: (requestId: string, character: { width: number; height: number }) =>
+    ipcRenderer.invoke(IpcMessages.HANDS_POINT, requestId, character),
+  onHandsTask: (callback: (update: HandsTaskUpdate) => void) => {
+    const listener = (_event: unknown, update: HandsTaskUpdate) =>
+      callback(update);
+    ipcRenderer.on(IpcMessages.HANDS_TASK, listener);
+    return () => ipcRenderer.removeListener(IpcMessages.HANDS_TASK, listener);
+  },
   getVoiceStatus: () => ipcRenderer.invoke(IpcMessages.VOICE_STATUS_GET),
   downloadVoiceModel: () =>
     ipcRenderer.invoke(IpcMessages.VOICE_DOWNLOAD_MODEL),
@@ -289,8 +299,8 @@ const clippyApi: ClippyApi = {
     ipcRenderer.invoke(IpcMessages.AGENT_QUEUE_OPEN, id),
   answerAgentQuestion: (id: string, answers: AgentQuestionAnswers) =>
     ipcRenderer.invoke(IpcMessages.AGENT_QUEUE_ANSWER, id, answers),
-  decideAgentPermission: (id: string, allow: boolean) =>
-    ipcRenderer.invoke(IpcMessages.AGENT_QUEUE_DECIDE, id, allow),
+  decideAgentPermission: (id: string, allow: boolean, forTask?: boolean) =>
+    ipcRenderer.invoke(IpcMessages.AGENT_QUEUE_DECIDE, id, allow, forTask),
   handOffAgentQueueItem: (id: string) =>
     ipcRenderer.invoke(IpcMessages.AGENT_QUEUE_HANDOFF, id),
   onAgentQueueUpdated: (callback: (update: AgentQueueUpdate) => void) => {

@@ -13,6 +13,8 @@
     "make": "electron-forge make",
     "publish": "electron-forge publish",
     "typecheck": "tsc -p tsconfig.app.json --noEmit && tsc -p tsconfig.node.json --noEmit",
+    "test": "node scripts/test.mjs",
+    "test:hands": "node --test tools/buddy-hands/test/hands.test.mjs",
     "lint": "prettier --check \"**/*.{ts,tsx}\"",
     "lint:fix": "prettier --write \"**/*.{ts,tsx}\""
   },

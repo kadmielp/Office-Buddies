@@ -1,4 +1,5 @@
 import { ModelState } from "./models";
+import type { HandsAsk } from "./computer-use";
 import { DEFAULT_LOCAL_CONTEXT_SIZE, LocalBackend } from "./local-llm";
 
 export type DefaultFont =
@@ -97,6 +98,10 @@ export interface SettingsState {
   agentShowFinished?: Partial<Record<"claude-code" | "codex", boolean>>;
   // Computer use (Windows): the buddy may read windows, click and type.
   handsEnabled?: boolean;
+  // When to ask before acting; "risky" unless set.
+  handsAsk?: HandsAsk;
+  // The "Use this PC" switch beside the message box; on unless turned off.
+  useHandsInChat?: boolean;
   // Voice input (local whisper.cpp): microphone buttons in the chats.
   voiceEnabled?: boolean;
   // deviceId of the chosen microphone; empty means the system default.

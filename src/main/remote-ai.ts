@@ -524,7 +524,7 @@ const LOCAL_SYSTEM_SUFFIX = [
 ].join("\n");
 
 // Rough budget: ~3 characters per token, keeping room for the reply.
-const LOCAL_REPLY_TOKEN_RESERVE = 1024;
+export const LOCAL_REPLY_TOKEN_RESERVE = 1024;
 
 /**
  * llama-server rejects prompts that exceed the context window, so drop the
@@ -760,18 +760,6 @@ export interface ToolDefinition {
   };
 }
 
-export const TOOL_CAPABLE_PROVIDERS = [
-  "local",
-  "openai",
-  "maritaca",
-  "openclaw",
-  "hermes",
-] as const;
-
-export function isToolCapableProvider(provider: string): boolean {
-  return (TOOL_CAPABLE_PROVIDERS as readonly string[]).includes(provider);
-}
-
 async function getOpenAiCompatibleTarget(
   provider: RemoteProvider,
   settings: SettingsState,
@@ -842,6 +830,8 @@ export async function chatWithTools(args: {
   settings: SettingsState;
   messages: ToolChatMessage[];
   tools: ToolDefinition[];
+  // "none" makes the model answer in words.
+  toolChoice?: "auto" | "none";
   signal?: AbortSignal;
 }): Promise<{ content: string; toolCalls: ToolCall[] }> {
   const target = await getOpenAiCompatibleTarget(args.provider, args.settings);
@@ -860,7 +850,7 @@ export async function chatWithTools(args: {
       model: target.model,
       messages: args.messages,
       tools: args.tools,
-      tool_choice: "auto",
+      tool_choice: args.toolChoice ?? "auto",
       temperature: args.settings.temperature,
       max_tokens: target.maxTokens,
       stream: false,

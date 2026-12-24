@@ -436,6 +436,27 @@ to fields), and Qwen3's thinking mode making each step take 20–40 s.
 4. A test pass with OpenAI (`gpt-4.1-mini` class) and a 7B+ local model, then compare success rates on 10 fixed tasks
    using `harness.ts`.
 
+## 11a. Safety, reliability and UX pass (2026-12-24)
+
+Done before Phase 2 on purpose: replaying actions through a gate that leaks would make it worse.
+
+- **Gate:** all rules live in the helper. A refusal carries a `key` for the exact target (control, and the full text for
+  Enter), and only that key can be approved. The model can mark an action `risky`, never safe. Web addresses go through
+  without a card only if the user named the site in the request itself (`isSiteNamedBy`).
+- **Setting:** `handsAsk` is `risky` (default), `always` or `never`. Secret fields stay off limits in all three.
+- **Steps:** `src/shared/computer-use.ts` defines the lines a task streams, including failed, not allowed and stopped
+  steps and how the task ended. Both chats and the balloon read them with `splitSteps`.
+- **Pointing (from P4):** `point.ts` puts a ring on the target and moves the buddy beside it. Both are gone before the
+  action runs.
+- **Tests:** `npm test` (in CI) and `npm run test:hands`. With Qwen3 4B in Calculator, "7 times 6" gave 42, but "8 times 9"
+  gave 801 (it pressed 8 9 × 9, and reported what the screen said). Planning is still the weak spot at 4B.
+
+Known limits: risky actions are recognized by name in English and Portuguese only. After Allow, a context menu has
+closed, so its commands need their keyboard shortcut. Text typed into a web page is visible to that page even before
+Enter. The buddy itself can cover a control that needs a real mouse click; the action then fails and says so.
+
+Still open: the action log file, Gemini function calling, Phase 2, and screenshots for apps without labels.
+
 ## 12. Voice input, part 1 (2026-11-09)
 
 Shipped on `plan/computer-use`. It's off by default under **Settings → Advanced → Voice input (preview)**, Windows only.

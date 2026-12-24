@@ -46,6 +46,8 @@ export interface AgentAdapter {
   decidePermission: (
     item: AgentQueueItem,
     allow: boolean,
+    // Allow the same action until the task ends (the buddy's own tasks only).
+    forTask?: boolean,
   ) => AgentEventResponse;
   // The link that opens the session in its app, if there is one.
   sessionUrl: (item: AgentQueueItem) => string | null;

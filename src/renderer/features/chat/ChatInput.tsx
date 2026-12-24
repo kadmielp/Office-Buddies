@@ -3,6 +3,7 @@ import { useChat } from "../../contexts/ChatContext";
 import { MicButton, VoiceError } from "../../voice/MicButton";
 import { useVoiceInput } from "../../voice/useVoiceInput";
 import { onChatVoiceToggle } from "../../voice/shortcut-bus";
+import { HandsToggle } from "./HandsToggle";
 export type ChatInputProps = {
   onSend: (message: string) => void;
   onAbort: () => void;
@@ -112,6 +113,9 @@ export function ChatInput({ onSend, onAbort }: ChatInputProps) {
   return (
     <>
       <VoiceError voice={voice} className="chat-voice-error" />
+      <div className="chat-options">
+        <HandsToggle disabled={isModelReplying} />
+      </div>
       <div className="chat-composer">
         <textarea
           className={`chat-composer-input${

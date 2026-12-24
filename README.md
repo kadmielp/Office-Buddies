@@ -182,12 +182,14 @@ You can also load any other GGUF file. Good sources include quantizations from [
 
 ## Development
 
+Building from source needs Node.js 22.13 or newer.
+
 ```bash
 npm install
 npm start
 ```
 
-`npm start` runs the app with Electron Forge and Vite. Renderer changes (React components and theme CSS) reload while it runs; changes to the main process or preload need a restart (type `rs` in the terminal). The chat window copies its stylesheets when it opens, so close and reopen it to see CSS changes there.
+`npm start` runs the app with Electron Forge and Vite. Renderer changes (React components and theme CSS) reload while it runs; changes to the main process or preload need a restart (press `r` in the terminal). The chat window copies its stylesheets when it opens, so close and reopen it to see CSS changes there.
 
 Other scripts:
 

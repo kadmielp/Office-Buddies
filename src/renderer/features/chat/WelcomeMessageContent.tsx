@@ -51,7 +51,7 @@ export const WelcomeMessageContent: React.FC = () => {
 
       {!downloadingModel && readyModel && (
         <div style={{ marginTop: "15px", marginBottom: "15px" }}>
-          <p style={{ color: "green", fontWeight: "bold" }}>
+          <p style={{ fontWeight: "bold" }}>
             ✓ {readyModel.name} is ready! You can now start chatting.
           </p>
         </div>

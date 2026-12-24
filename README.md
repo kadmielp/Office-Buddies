@@ -102,10 +102,11 @@ Existing installs keep the theme they already have.
 
 The chat window is laid out like Windows Messenger in every theme:
 
-- Messages appear in a single transcript as **Name says:** lines with a small icon, newest at the bottom (the transcript scrolls itself as replies arrive).
-- Type in the multi-line box and press `Enter` to send (`Shift + Enter` for a new line). While a reply is streaming, the `Send` button becomes `Abort`.
-- The status bar at the bottom shows `Ready`, `<Buddy> is thinking...` or `<Buddy> is typing a message...`, plus the active model.
-- `Chats` in the title bar opens your chat history; `Options` opens the settings.
+- Messages appear in a single transcript with a small icon, the buddy's (**Name says:**) on the left and yours (**You say:**) on the right, newest at the bottom (the transcript scrolls itself as replies arrive).
+- An empty chat offers a few things to start with. If a reply fails, `Try again` asks again without retyping.
+- Type in the box (it grows as you write) and press `Enter` to send (`Shift + Enter` for a new line). While a reply is streaming, the `Send` button becomes `Stop`.
+- The status bar at the bottom shows `Ready`, `<Buddy> is thinking...` or `<Buddy> is typing a message...`, plus the active model; click it to open the model settings.
+- `New chat` in the title bar starts over, `Chats` opens your chat history and `Options` opens the settings. `Back` returns to the chat.
 
 ## Buddy Actions and Speech Balloon
 

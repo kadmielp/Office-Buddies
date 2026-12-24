@@ -310,6 +310,22 @@ body {
   overflow-wrap: anywhere;
 }
 
+/* The user's side of the conversation is on the right. */
+.chat-message.is-user {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+.chat-message.is-user .chat-message-icon {
+  order: 1;
+}
+
+.chat-message.is-user .chat-message-body {
+  max-width: 80%;
+  padding: 2px 21px 0 0;
+}
+
 .chat-message-body p,
 .chat-message-body ul,
 .chat-message-body ol,
@@ -353,6 +369,10 @@ body {
 }
 
 .chat-composer .chat-composer-send {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   flex: none;
   min-width: 72px;
   height: 32px;
@@ -662,7 +682,10 @@ body {
   padding: 1px 10px;
 }
 
-.buddy-mini-chat-stop-icon {
+/* The Stop buttons of both chats. */
+.chat-stop-icon {
+  display: inline-block;
+  flex: none;
   width: 8px;
   height: 8px;
   border-radius: 1px;

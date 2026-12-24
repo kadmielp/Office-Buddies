@@ -6,6 +6,7 @@ import { Settings } from "../settings/Settings";
 import { useBubbleView } from "../../contexts/BubbleViewContext";
 import { Chats } from "../chat/Chats";
 import { useChat } from "../../contexts/ChatContext";
+import { useSharedState } from "../../contexts/SharedStateContext";
 import loadingGif from "../../../../assets/loading.gif";
 
 export function Bubble() {
@@ -18,6 +19,7 @@ export function Bubble() {
     status,
     reply,
   } = useChat();
+  const { settings } = useSharedState();
   const [isMaximized, setIsMaximized] = useState(false);
 
   let content = null;
@@ -67,9 +69,7 @@ export function Bubble() {
     >
       <div className="app-drag title-bar">
         <div className="title-bar-text">
-          {showAssistantHeaderShortcuts && currentView !== "chat"
-            ? "Office Assistant"
-            : "Chat with Office Buddies"}
+          Chat with {settings.selectedAgent || "Clippy"}
         </div>
         <div className="title-bar-controls app-no-drag">
           <div className="bubble-title-shortcuts">

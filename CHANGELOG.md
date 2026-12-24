@@ -4,6 +4,24 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- Empty chats open with the buddy asking what you would like to do, with a few options to click.
+- `New chat` in the chat window's title bar, and `Back` to return to the chat from Chats and Options.
+- `Try again` when a reply fails or is stopped before any text arrives.
+
+### Changed
+
+- Your messages are on the right side of the chat and the buddy's on the left.
+- The message box, microphone and Send button are one field that grows as you write. Unsent text is kept while you visit Chats or Options.
+- The status bar shows a readable model name that opens the model settings.
+- The chat's title names the selected buddy, and `Abort` is now `Stop`.
+
+### Fixed
+
+- Stop works at once with Gemini and Maritaca, and in the mini chat while Knowledge is still loading.
+- The microphone icon was invisible in the Windows 98 theme.
+
 ## [0.9.0] - 2026-11-11
 
 ### Added

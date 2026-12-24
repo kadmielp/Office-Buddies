@@ -124,6 +124,7 @@ export function ChatInput({ onSend, onAbort }: ChatInputProps) {
           disabled={!isModelLoaded || isModelReplying}
           onKeyDown={handleKeyDown}
           placeholder={placeholder}
+          aria-label="Message"
         />
         <MicButton
           voice={voice}
@@ -137,7 +138,14 @@ export function ChatInput({ onSend, onAbort }: ChatInputProps) {
           onMouseDown={(e) => e.preventDefault()}
           onClick={handleSendOrAbort}
         >
-          {isModelReplying ? "Abort" : "Send"}
+          {isModelReplying ? (
+            <>
+              <span className="chat-stop-icon" aria-hidden="true" />
+              Stop
+            </>
+          ) : (
+            "Send"
+          )}
         </button>
       </div>
     </>

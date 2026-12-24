@@ -1710,10 +1710,7 @@ export function Clippy() {
                   className="buddy-mini-chat-stop"
                   onClick={stopMiniChatRequest}
                 >
-                  <span
-                    className="buddy-mini-chat-stop-icon"
-                    aria-hidden="true"
-                  />
+                  <span className="chat-stop-icon" aria-hidden="true" />
                   Stop
                 </button>
                 <span className="buddy-mini-chat-shortcut">

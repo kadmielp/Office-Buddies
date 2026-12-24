@@ -16,7 +16,7 @@ export function Message({ message }: { message: Message }) {
   const { settings } = useSharedState();
   const themeIcons = getThemeIcons(settings.uiDesign);
   const isUser = message.sender === "user";
-  const senderName = isUser ? "User" : settings.selectedAgent || "Clippy";
+  const senderName = isUser ? "You" : settings.selectedAgent || "Clippy";
 
   return (
     <div className={`chat-message ${isUser ? "is-user" : "is-assistant"}`}>
@@ -27,7 +27,7 @@ export function Message({ message }: { message: Message }) {
           alt=""
         />
         <span className="chat-message-sender">{senderName}</span>
-        <span className="chat-message-says">says:</span>
+        <span className="chat-message-says">{isUser ? "say:" : "says:"}</span>
       </div>
       <div className="chat-message-body">
         {message.children ? (

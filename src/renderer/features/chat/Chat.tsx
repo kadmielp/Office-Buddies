@@ -109,12 +109,7 @@ export function Chat() {
       const reply = await streamAssistantReply({
         settings,
         selectedAgent: settings.selectedAgent || "Clippy",
-        // Leave out failed or stopped requests the user moved on from: the
-        // provider would join them to the new one and carry them out.
-        history: history.filter(
-          (message, index) =>
-            message.sender !== "user" || history[index + 1]?.sender !== "user",
-        ),
+        history,
         input: userMessage.content || "",
         requestUUID,
         hands: !!settings.handsEnabled,

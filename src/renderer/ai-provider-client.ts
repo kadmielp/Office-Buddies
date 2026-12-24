@@ -32,6 +32,8 @@ export type LanguageModelCreateOptions = {
 };
 
 let localSessionOperation: Promise<unknown> = Promise.resolve();
+// Requests still preparing here, which the main process can't abort yet.
+const preparingAborts = new Map<string, () => void>();
 
 function queueLocalSessionOperation<T>(operation: () => Promise<T>) {
   const nextOperation = localSessionOperation.then(operation, operation);
@@ -70,7 +72,29 @@ export function abortProviderRequest(
   _settings: SettingsState,
   requestUUID: string,
 ) {
+  preparingAborts.get(requestUUID)?.();
   clippyApi.abortRemoteProvider(requestUUID);
+}
+
+/**
+ * Resolves with the work's result, or null as soon as the request is aborted.
+ * shortcut: the work itself runs on and is ignored, pass a signal to the
+ * knowledge fetches if lookups ever get slow enough to pile up.
+ */
+export async function prepareUnlessAborted<T>(
+  requestUUID: string,
+  work: Promise<T>,
+): Promise<T | null> {
+  try {
+    return await Promise.race([
+      work,
+      new Promise<null>((resolve) =>
+        preparingAborts.set(requestUUID, () => resolve(null)),
+      ),
+    ]);
+  } finally {
+    preparingAborts.delete(requestUUID);
+  }
 }
 
 export function getProviderReadiness(

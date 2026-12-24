@@ -4,7 +4,10 @@ import {
   parseAnimationContent,
 } from "./animation-keys";
 import { buildSessionSystemPrompt } from "../prompt-helpers";
-import { promptStreamingWithProvider } from "../ai-provider-client";
+import {
+  prepareUnlessAborted,
+  promptStreamingWithProvider,
+} from "../ai-provider-client";
 import { clippyApi } from "../clippyApi";
 import { Message } from "../features/chat/Message";
 import { SettingsState } from "../../shared/shared-state";
@@ -47,10 +50,14 @@ export async function streamAssistantReply({
 
   if (knowledgeEnabled) {
     try {
-      knowledgeContextResult = await clippyApi.getDynamicKnowledgeContext(
-        input,
-        { enabled: true },
+      const result = await prepareUnlessAborted(
+        requestUUID,
+        clippyApi.getDynamicKnowledgeContext(input, { enabled: true }),
       );
+      if (!result) {
+        return { content: "", references: [] };
+      }
+      knowledgeContextResult = result;
     } catch (error) {
       console.error("Unable to load dynamic knowledge context", error);
     }
@@ -63,7 +70,12 @@ export async function streamAssistantReply({
   const response = promptStreamingWithProvider({
     settings,
     systemPrompt,
-    history,
+    // Leave out failed or stopped requests the user moved on from: the
+    // provider would join them to the new one and carry them out.
+    history: history.filter(
+      (message, index) =>
+        message.sender !== "user" || history[index + 1]?.sender !== "user",
+    ),
     input,
     requestUUID,
     hands,

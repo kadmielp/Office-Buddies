@@ -33,6 +33,11 @@ fieldset button:last-of-type {
   color: #000;
 }
 
+.title-bar-controls .bubble-title-shortcuts > button:disabled {
+  color: grey;
+  text-shadow: 1px 1px 0 #fff;
+}
+
 .title-bar-controls .bubble-title-shortcuts > button:not(:disabled):active,
 .title-bar-controls .bubble-title-shortcuts > button.header-tab-active {
   padding: 1px 5px 0 7px;

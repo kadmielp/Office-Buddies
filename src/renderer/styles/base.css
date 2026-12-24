@@ -59,6 +59,19 @@ body {
   text-align: center;
 }
 
+/* At the 400px minimum width the title shrinks, not the window controls. */
+.bubble-container > .title-bar > .title-bar-text {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bubble-container > .title-bar > .title-bar-controls {
+  flex: none;
+}
+
 .bubble-window-content {
   flex: 1 1 auto;
   min-height: 0;
@@ -315,21 +328,34 @@ body {
 
 .chat-composer {
   display: flex;
-  align-items: stretch;
-  gap: 8px;
+  align-items: flex-end;
+  gap: 4px;
+  padding: 3px;
 }
 
-.chat-composer-input {
-  flex: 1 1 auto;
-  width: 80px;
-  min-height: 54px;
+/* The wrapper is the visible field. :not(#_) outranks the frameworks'
+   textarea:hover/:focus/:disabled rules. */
+.chat-composer textarea.chat-composer-input:not(#_) {
+  flex: 1 1 0;
+  min-width: 0;
+  field-sizing: content;
+  min-height: 32px;
+  /* six lines */
+  max-height: calc(6lh + 14px);
+  margin: 0;
+  padding: max(4px, (32px - 1lh) / 2) 6px;
+  border: 0;
+  outline: none;
+  background: transparent;
+  box-shadow: none;
+  line-height: 1.5;
   resize: none;
 }
 
 .chat-composer .chat-composer-send {
   flex: none;
   min-width: 72px;
-  height: auto;
+  height: 32px;
 }
 
 .chat-status-bar {
@@ -347,6 +373,22 @@ body {
   flex: 0 1 40%;
 }
 
+/* A button that looks like the plain field next to it. */
+.chat-status-bar .status-bar-field.chat-status-bar-provider {
+  display: block; /* win11's field is flex, which loses the ellipsis */
+  box-sizing: content-box;
+  min-width: 0;
+  min-height: 0;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-shadow: none;
+  outline: none;
+  cursor: pointer;
+}
+
 .chat-message-actions {
   margin-top: 8px;
   display: flex;
@@ -361,6 +403,11 @@ body {
   gap: 8px;
   text-align: left;
   cursor: pointer;
+}
+
+.chat-message-action:disabled {
+  opacity: 0.6;
+  cursor: default;
 }
 
 .chat-message-action-dot {
@@ -717,8 +764,24 @@ body {
 }
 
 .chat-composer .chat-composer-mic {
-  width: 40px;
-  height: auto;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+/* :not() also outranks the frameworks' hover/active bevels. */
+.chat-composer .chat-composer-mic:not(.is-recording) {
+  box-shadow: none;
+}
+
+.chat-composer .chat-composer-mic:not(:disabled):hover {
+  background: rgba(127, 127, 127, 0.18);
+}
+
+.chat-composer .chat-composer-mic:disabled {
+  opacity: 0.5;
 }
 
 .buddy-mini-chat-mic {
@@ -736,6 +799,12 @@ body {
   box-shadow: 0 0 0 calc(2px + var(--voice-level, 0) * 5px)
     rgba(209, 52, 56, 0.35);
   transition: box-shadow 80ms linear;
+}
+
+/* Keep the ring while the pointer rests on the button (framework hovers). */
+.chat-composer .voice-mic-button.is-recording {
+  box-shadow: 0 0 0 calc(2px + var(--voice-level, 0) * 5px)
+    rgba(209, 52, 56, 0.35);
 }
 
 .voice-mic-spinner {

@@ -134,13 +134,31 @@
   background: none;
 }
 
-.chat-composer .chat-composer-send {
-  align-self: flex-end;
-  min-width: 80px;
+.chat-composer {
+  border: 1px solid var(--w11-control-stroke);
+  border-bottom-color: var(--w11-control-strong-stroke);
+  border-radius: var(--w11-radius-control);
+  background: var(--w11-control-fill);
 }
 
-.chat-composer-input.is-busy {
-  color: var(--w11-text-disabled);
+.chat-composer:hover {
+  background: var(--w11-control-fill-hover);
+}
+
+.chat-composer:focus-within {
+  border-bottom-color: var(--w11-accent);
+  background: var(--w11-control-fill-input-active);
+  box-shadow: inset 0 -1px 0 var(--w11-accent);
+}
+
+.chat-composer:has(textarea:disabled) {
+  border-bottom-color: var(--w11-control-stroke);
+  background: var(--w11-control-fill-disabled);
+  box-shadow: none;
+}
+
+.chat-composer .chat-composer-send {
+  min-width: 80px;
 }
 
 .chat-status-bar {
@@ -181,4 +199,20 @@
 .app-inline-note,
 .app-muted-note {
   color: var(--w11-text-2);
+}
+
+.chat-status-bar .status-bar-field.chat-status-bar-provider {
+  padding: 4px 8px;
+  border: none;
+  border-left: 1px solid var(--w11-divider);
+  box-shadow: none;
+}
+
+.chat-status-bar .status-bar-field.chat-status-bar-provider:hover {
+  background: var(--w11-subtle-hover);
+}
+
+.chat-status-bar .status-bar-field.chat-status-bar-provider:focus-visible {
+  outline: 2px solid var(--w11-focus-outer);
+  outline-offset: -2px;
 }

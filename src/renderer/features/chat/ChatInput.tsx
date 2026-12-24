@@ -8,9 +8,15 @@ export type ChatInputProps = {
   onAbort: () => void;
 };
 
+// Unsent text, kept while settings or the chat list replace the chat.
+let savedDraft = "";
+
 export function ChatInput({ onSend, onAbort }: ChatInputProps) {
   const { status } = useChat();
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useState(savedDraft);
+  useEffect(() => {
+    savedDraft = message;
+  }, [message]);
   const { isModelLoaded } = useChat();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const isModelReplying = status === "thinking" || status === "responding";
@@ -111,7 +117,7 @@ export function ChatInput({ onSend, onAbort }: ChatInputProps) {
           className={`chat-composer-input${
             isModelReplying ? " chat-input-busy is-busy" : ""
           }`}
-          rows={3}
+          rows={1}
           ref={textareaRef}
           value={message}
           onChange={(e) => setMessage(e.target.value)}

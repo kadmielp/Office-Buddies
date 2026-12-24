@@ -10,7 +10,14 @@ import loadingGif from "../../../../assets/loading.gif";
 
 export function Bubble() {
   const { currentView, setCurrentView } = useBubbleView();
-  const { setIsChatWindowOpen, isStartingNewChat } = useChat();
+  const {
+    setIsChatWindowOpen,
+    isStartingNewChat,
+    startNewChat,
+    messages,
+    status,
+    reply,
+  } = useChat();
   const [isMaximized, setIsMaximized] = useState(false);
 
   let content = null;
@@ -31,6 +38,15 @@ export function Bubble() {
   const showAssistantHeaderShortcuts = true;
   const isOptionsSelected = isSettingsView;
   const isChatsSelected = currentView === "chats";
+
+  // A reply still running would be appended to the new chat, and an empty chat
+  // is already new. Loading a model resets status, so check the reply as well.
+  const isNewChatDisabled =
+    isStartingNewChat ||
+    !!reply?.pending ||
+    status === "thinking" ||
+    status === "responding" ||
+    messages.length === 0;
 
   const handleChatsClick = useCallback(() => {
     if (currentView !== "chats") {
@@ -59,6 +75,19 @@ export function Bubble() {
           <div className="bubble-title-shortcuts">
             {showAssistantHeaderShortcuts && (
               <>
+                {currentView === "chat" ? (
+                  <button
+                    key="new-chat"
+                    disabled={isNewChatDisabled}
+                    onClick={() => startNewChat()}
+                  >
+                    New chat
+                  </button>
+                ) : (
+                  <button key="back" onClick={() => setCurrentView("chat")}>
+                    Back
+                  </button>
+                )}
                 <button
                   className={isChatsSelected ? "header-tab-active" : undefined}
                   aria-pressed={isChatsSelected}

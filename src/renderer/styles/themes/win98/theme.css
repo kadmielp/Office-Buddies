@@ -94,12 +94,24 @@ ul.tree-view {
   color: #222;
 }
 
-.chat-composer-input {
+.chat-composer {
   background: #fff;
+  box-shadow:
+    inset -1px -1px #fff,
+    inset 1px 1px grey,
+    inset -2px -2px #dfdfdf,
+    inset 2px 2px #0a0a0a;
+}
+
+.chat-composer:has(textarea:disabled) {
+  background: silver;
+}
+
+.chat-composer:has(textarea.is-busy) {
+  background: #e5e5e5;
 }
 
 .chat-composer-input.is-busy {
-  background: #e5e5e5;
   color: #666;
 }
 
@@ -132,7 +144,7 @@ ul.tree-view {
   color: #000080;
 }
 
-.chat-message-action:hover {
+.chat-message-action:not(:disabled):hover {
   text-decoration: underline;
 }
 
@@ -168,4 +180,27 @@ ul.tree-view {
 .app-table tbody tr[aria-selected="true"] > td {
   background: #000080;
   color: #fff;
+}
+
+.chat-status-bar .status-bar-field.chat-status-bar-provider {
+  padding: 2px 3px;
+  border: none;
+  box-shadow:
+    inset -1px -1px #dfdfdf,
+    inset 1px 1px grey;
+}
+
+.chat-status-bar .status-bar-field.chat-status-bar-provider:hover {
+  text-decoration: underline;
+}
+
+.chat-status-bar .status-bar-field.chat-status-bar-provider:focus-visible {
+  outline: 1px dotted #000;
+  outline-offset: -1px;
+}
+
+/* 98.css draws button text as a shadow over a transparent colour, which hides
+   the icon. */
+.voice-mic-button {
+  color: #222;
 }

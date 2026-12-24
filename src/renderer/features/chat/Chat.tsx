@@ -2,8 +2,10 @@ import { useEffect, useRef, useState } from "react";
 
 import { Message } from "./Message";
 import { ChatInput } from "./ChatInput";
+import { ModelStatusField } from "./ModelStatusField";
 import { useChat } from "../../contexts/ChatContext";
 import { useSharedState } from "../../contexts/SharedStateContext";
+import { useBubbleView } from "../../contexts/BubbleViewContext";
 import { abortProviderRequest } from "../../ai-provider-client";
 import { streamAssistantReply } from "../../helpers/stream-assistant-reply";
 import { useBuddyRequest } from "../../helpers/buddy-request";
@@ -18,14 +20,14 @@ export function Chat() {
     messages,
     addMessage,
     isModelLoaded,
+    reply,
+    setReply,
   } = useChat();
+  const { setCurrentView } = useBubbleView();
   const transcriptRef = useRef<HTMLDivElement>(null);
   const buddyRequest = useBuddyRequest();
   const [streamingMessageContent, setStreamingMessageContent] =
     useState<string>("");
-  const [lastRequestUUID, setLastRequestUUID] = useState<string>(
-    crypto.randomUUID(),
-  );
 
   // Keep the newest message in view, like a messenger transcript.
   useEffect(() => {
@@ -44,13 +46,25 @@ export function Chat() {
       : status === "responding"
         ? `${agentName} is typing a message...`
         : "Ready";
-  const providerText =
-    settings.aiProvider === "local" || !settings.aiProvider
-      ? settings.selectedModel || "No model selected"
-      : settings.remoteModel || settings.aiProvider;
+
+  const lastUserIndex = messages
+    .map(({ sender }) => sender)
+    .lastIndexOf("user");
+  // Set until the last user message is answered.
+  const lastReply =
+    reply && reply.userMessageId === messages[lastUserIndex]?.id ? reply : null;
+  const isBusy = status === "thinking" || status === "responding";
+  // Model loading can add its own notice after the unanswered message.
+  const showNoReply =
+    status === "idle" &&
+    lastUserIndex >= 0 &&
+    (lastReply ? !lastReply.pending : lastUserIndex === messages.length - 1);
 
   const handleAbortMessage = () => {
-    abortProviderRequest(settings, lastRequestUUID);
+    if (reply?.pending) {
+      abortProviderRequest(settings, reply.requestUUID);
+      setReply({ ...reply, stopped: true });
+    }
   };
 
   const handleSendMessage = async (message: string) => {
@@ -65,25 +79,55 @@ export function Chat() {
       createdAt: Date.now(),
     };
 
-    await addMessage(userMessage);
+    await requestReply([...messages, userMessage], userMessage);
+  };
+
+  const handleRetry = () => requestReply(messages.slice(0, lastUserIndex + 1));
+
+  // Sends and retries. A new message is passed to be added here, so that the
+  // status is already busy when it first renders.
+  const requestReply = async (history: Message[], newMessage?: Message) => {
+    const userMessage = history[history.length - 1];
+    const requestUUID = crypto.randomUUID();
+    const finishReply = (error: string) =>
+      setReply(
+        (current) =>
+          current &&
+          (current.requestUUID === requestUUID
+            ? { ...current, pending: false, error }
+            : current),
+      );
+
     setStreamingMessageContent("");
     setStatus("thinking");
+    setReply({ userMessageId: userMessage.id, requestUUID, pending: true });
+    if (newMessage) {
+      addMessage(newMessage);
+    }
 
     try {
-      const requestUUID = crypto.randomUUID();
-      setLastRequestUUID(requestUUID);
-      const history = [...messages, userMessage];
       const reply = await streamAssistantReply({
         settings,
         selectedAgent: settings.selectedAgent || "Clippy",
-        history,
-        input: message,
+        // Leave out failed or stopped requests the user moved on from: the
+        // provider would join them to the new one and carry them out.
+        history: history.filter(
+          (message, index) =>
+            message.sender !== "user" || history[index + 1]?.sender !== "user",
+        ),
+        input: userMessage.content || "",
         requestUUID,
         hands: !!settings.handsEnabled,
         onResponding: () => setStatus("responding"),
         onChunk: (content) => setStreamingMessageContent(content),
         onAnimationKey: (animationKey) => setAnimationKey(animationKey),
       });
+
+      // An abort also ends up here, possibly with no text at all.
+      if (!reply.content.trim()) {
+        finishReply("The model returned an empty reply.");
+        return;
+      }
 
       // Once streaming is complete, add the full message to the messages array
       // and clear the streaming message.
@@ -96,20 +140,15 @@ export function Chat() {
       };
 
       addMessage(assistantMessage);
+      setReply(null);
     } catch (error) {
       console.error(error);
 
-      const errorMessage =
+      finishReply(
         error instanceof Error
           ? error.message
-          : "Unknown error while contacting remote provider.";
-
-      await addMessage({
-        id: crypto.randomUUID(),
-        content: `[Error] Falha ao obter resposta: ${errorMessage}`,
-        sender: "clippy",
-        createdAt: Date.now(),
-      });
+          : "Unknown error while contacting remote provider.",
+      );
     } finally {
       setStreamingMessageContent("");
       setStatus("idle");
@@ -122,6 +161,48 @@ export function Chat() {
         {messages.map((message) => (
           <Message key={message.id} message={message} />
         ))}
+        {messages.length === 0 && !isBusy && (
+          <BuddyChoices
+            text="What would you like to do?"
+            choices={[
+              {
+                label: "Write a letter",
+                onClick: () => handleSendMessage("Help me write a letter."),
+                disabled: !isModelLoaded || status !== "idle",
+              },
+              {
+                label: "Plan my day",
+                onClick: () => handleSendMessage("Help me plan my day."),
+                disabled: !isModelLoaded || status !== "idle",
+              },
+              {
+                label: "Connect my coding agents",
+                onClick: () => setCurrentView("settings-agents"),
+              },
+              {
+                label: "Choose a model",
+                onClick: () => setCurrentView("settings-model"),
+              },
+            ]}
+          />
+        )}
+        {showNoReply && (
+          <BuddyChoices
+            text={lastReply?.stopped ? "Stopped." : "I couldn't get a reply."}
+            detail={lastReply?.stopped ? undefined : lastReply?.error}
+            choices={[
+              {
+                label: "Try again",
+                onClick: handleRetry,
+                disabled: !isModelLoaded,
+              },
+              {
+                label: "Model settings",
+                onClick: () => setCurrentView("settings-model"),
+              },
+            ]}
+          />
+        )}
         {status === "responding" && (
           <Message
             message={{
@@ -147,10 +228,49 @@ export function Chat() {
       <ChatInput onSend={handleSendMessage} onAbort={handleAbortMessage} />
       <div className="status-bar chat-status-bar">
         <p className="status-bar-field">{statusText}</p>
-        <p className="status-bar-field chat-status-bar-provider">
-          {providerText}
-        </p>
+        <ModelStatusField />
       </div>
     </div>
+  );
+}
+
+// A buddy balloon with bullet options. Rendered only, never saved to the chat.
+function BuddyChoices({
+  text,
+  detail,
+  choices,
+}: {
+  text: string;
+  detail?: string;
+  choices: { label: string; onClick: () => void; disabled?: boolean }[];
+}) {
+  return (
+    <Message
+      message={{
+        id: "buddy-choices",
+        sender: "clippy",
+        createdAt: 0,
+        children: (
+          <>
+            <p>{text}</p>
+            {detail && <p>{detail}</p>}
+            <div className="chat-message-actions">
+              {choices.map(({ label, onClick, disabled }) => (
+                <button
+                  key={label}
+                  type="button"
+                  className="chat-message-action"
+                  onClick={onClick}
+                  disabled={disabled}
+                >
+                  <span className="chat-message-action-dot" />
+                  {label}
+                </button>
+              ))}
+            </div>
+          </>
+        ),
+      }}
+    />
   );
 }

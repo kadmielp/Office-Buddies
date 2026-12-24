@@ -90,3 +90,8 @@ textarea {
   outline: 1px dotted #fff;
   outline-offset: -4px;
 }
+
+.title-bar-controls .bubble-title-shortcuts > button:disabled {
+  color: rgba(255, 255, 255, 0.5);
+  text-shadow: none;
+}

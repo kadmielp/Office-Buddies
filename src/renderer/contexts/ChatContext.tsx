@@ -6,6 +6,8 @@ import {
   useEffect,
   useCallback,
   useMemo,
+  Dispatch,
+  SetStateAction,
 } from "react";
 import { Message } from "../features/chat/Message";
 import { clippyApi } from "../clippyApi";
@@ -34,6 +36,16 @@ type ClippyNamedStatus =
   | "thinking"
   | "goodbye";
 
+// The latest request made from the chat. Lives here because Chat unmounts when
+// settings open, and Abort and the failure card must still know about it.
+export type ReplyState = {
+  userMessageId: string;
+  requestUUID: string;
+  pending: boolean;
+  stopped?: boolean;
+  error?: string;
+};
+
 export type ChatContextType = {
   messages: Message[];
   addMessage: (message: Message) => Promise<void>;
@@ -42,6 +54,8 @@ export type ChatContextType = {
   setAnimationKey: (animationKey: string) => void;
   status: ClippyNamedStatus;
   setStatus: (status: ClippyNamedStatus) => void;
+  reply: ReplyState | null;
+  setReply: Dispatch<SetStateAction<ReplyState | null>>;
   isModelLoaded: boolean;
   isStartingNewChat: boolean;
   isChatWindowOpen: boolean;
@@ -86,6 +100,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     });
   }, []);
   const [status, setStatus] = useState<ClippyNamedStatus>("welcome");
+  const [reply, setReply] = useState<ReplyState | null>(null);
   const [isModelLoaded, setIsModelLoaded] = useState(false);
   const [isStartingNewChat, setIsStartingNewChat] = useState(false);
   const { settings, models } = useContext(SharedStateContext);
@@ -469,6 +484,8 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     setAnimationKey,
     status,
     setStatus,
+    reply,
+    setReply,
     isModelLoaded,
     isStartingNewChat,
     isChatWindowOpen,

@@ -52,6 +52,10 @@ fieldset button + button {
   font-size: var(--w11-font-size-caption);
   line-height: 28px;
 
+  &:disabled {
+    color: var(--w11-text-disabled);
+  }
+
   &::before {
     display: none;
   }

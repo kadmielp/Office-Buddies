@@ -6,6 +6,7 @@ import path from "path";
 import { KnowledgeFileSource, KnowledgeSource } from "../shared/shared-state";
 import { getIntegrationManager } from "./integrations";
 import { getLogger } from "./logger";
+import { readPdfText } from "./pdf-text";
 
 const KNOWLEDGE_FILE_FILTERS = [
   {
@@ -180,20 +181,13 @@ async function readDocxPreview(filePath: string): Promise<string | undefined> {
 }
 
 async function readPdfPreview(filePath: string): Promise<string | undefined> {
-  const { PDFParse } = await loadPdfParse();
   const buffer = await fs.promises.readFile(filePath);
-  const parser = new PDFParse({ data: buffer });
-  const result = await parser.getText();
-  return normalizePreviewText(result.text);
+  return normalizePreviewText(await readPdfText(buffer));
 }
 
 async function loadMammoth() {
   const mammothModule = await import("mammoth");
   return mammothModule.default;
-}
-
-async function loadPdfParse() {
-  return import("pdf-parse");
 }
 
 function normalizePreviewText(content: string): string | undefined {

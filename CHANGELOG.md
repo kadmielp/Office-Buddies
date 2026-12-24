@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.10.1] - 2026-12-24
+
+### Changed
+
+- Updated Electron to version 42, along with the build tools.
+
+### Fixed
+
+- PDF files added to Knowledge can be read in the installed app. Before, each one ended with "Error".
+
 ## [0.10.0] - 2026-12-24
 
 ### Added

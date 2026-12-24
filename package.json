@@ -69,6 +69,7 @@
     "electron-store": "^8.2.0",
     "mammoth": "^1.13.0",
     "pdf-parse": "^2.4.5",
+    "pdfjs-dist": "5.4.296",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
     "react-markdown": "^10.1.0",

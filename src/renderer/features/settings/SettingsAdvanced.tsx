@@ -10,6 +10,7 @@ import {
   isModelTooSmallForHands,
   isToolCapableProvider,
 } from "../../../shared/computer-use";
+import { setHandsEnabled } from "../../../shared/knowledge";
 import { getThemeIcons } from "../../theme/theme";
 
 export const SettingsAdvanced: React.FC = () => {
@@ -69,7 +70,7 @@ export const SettingsAdvanced: React.FC = () => {
             checked={!!settings.handsEnabled}
             disabled={!handsAvailable}
             onChange={(checked) => {
-              clippyApi.setState("settings.handsEnabled", checked);
+              clippyApi.setChatSwitches(setHandsEnabled(settings, checked));
             }}
           />
           {handsAvailable ? (

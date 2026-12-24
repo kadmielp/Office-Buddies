@@ -406,8 +406,10 @@ export const SettingsKnowledge: React.FC = () => {
         >
           <div style={{ flex: "1 1 280px" }}>
             <p style={{ margin: "8px 0 0 0" }}>
-              Files and connected sources are configured here. Mini chat has its
-              own knowledge toggle when you want to use them for a quick lookup.
+              Files and connected sources are configured here. Use the
+              Knowledge switch in each chat to let your buddy answer from them.
+              It can&apos;t be on together with Use this PC. With an online
+              model, parts of what you add here are sent to it.
             </p>
           </div>
         </div>

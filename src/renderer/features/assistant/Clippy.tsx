@@ -35,18 +35,14 @@ import {
   markdownComponents,
   ReplyContent,
 } from "../chat/ReplyContent";
-import { HandsToggle } from "../chat/HandsToggle";
+import { ChatSwitches } from "../chat/ChatSwitches";
 import { MicButton, VoiceError } from "../../voice/MicButton";
 import { useVoiceInput } from "../../voice/useVoiceInput";
 import { isRecording } from "../../voice/recorder";
 import { toggleChatVoice } from "../../voice/shortcut-bus";
 import { setBuddyRequest } from "../../helpers/buddy-request";
 import { useHandsTask } from "../../helpers/hands-task";
-import {
-  HANDS_STOP_SHORTCUT,
-  isHandsActive,
-  splitSteps,
-} from "../../../shared/computer-use";
+import { HANDS_STOP_SHORTCUT, splitSteps } from "../../../shared/computer-use";
 import type { PointDirection } from "../../../shared/point-placement";
 import type {
   AgentEventKind,
@@ -83,6 +79,8 @@ type MiniChatScreenshot = {
 type MiniChatMessage = Message & {
   screenshots?: MiniChatScreenshot[];
   promptContent?: string;
+  // Shown, but never sent: a provider's error can quote the whole request.
+  isError?: boolean;
 };
 
 function getFrameTimeout(frame: AgentFrame): number {
@@ -274,10 +272,6 @@ export function Clippy() {
   >("none");
   const isAgentSwitchAnimating = switchPhase !== "none";
   const miniChatInputRef = useRef<HTMLTextAreaElement | null>(null);
-  const hasMiniChatKnowledge =
-    (settings.knowledgeFiles?.length || 0) > 0 ||
-    (settings.knowledgeSources?.length || 0) > 0;
-  const isMiniChatKnowledgeEnabled = settings.useKnowledgeInMiniChat !== false;
 
   const agentPack = useMemo(
     () => getAgentPack(displayedAgent),
@@ -713,18 +707,22 @@ export function Clippy() {
 
       const history = [
         ...messages,
-        ...miniChatMessages.map((message) => ({
-          id: message.id,
-          content:
-            message.promptContent ||
-            message.content ||
-            ((message.screenshots?.length || 0) > 0
-              ? `The user attached ${message.screenshots?.length} screenshot${message.screenshots?.length === 1 ? "" : "s"} from the current display.`
-              : ""),
-          imageDataUrls: message.imageDataUrls,
-          sender: message.sender,
-          createdAt: message.createdAt,
-        })),
+        ...miniChatMessages
+          .filter((message) => !message.isError)
+          .map((message) => ({
+            id: message.id,
+            content:
+              message.promptContent ||
+              message.content ||
+              ((message.screenshots?.length || 0) > 0
+                ? `The user attached ${message.screenshots?.length} screenshot${message.screenshots?.length === 1 ? "" : "s"} from the current display.`
+                : ""),
+            imageDataUrls: message.imageDataUrls,
+            sender: message.sender,
+            createdAt: message.createdAt,
+            references: message.references,
+            usedKnowledge: message.usedKnowledge,
+          })),
         userMessage,
       ];
 
@@ -738,15 +736,11 @@ export function Clippy() {
         const requestUUID = crypto.randomUUID();
         miniChatRequestRef.current = requestUUID;
         const reply = await streamAssistantReply({
-          settings: {
-            ...settings,
-            useKnowledgeAtStart: isMiniChatKnowledgeEnabled,
-          },
+          chat: "mini",
           selectedAgent,
           history,
           input: prompt,
           requestUUID,
-          hands: isHandsActive(settings),
           onResponding: () => setStatus("responding"),
           onChunk: (content) => setMiniChatStreamingContent(content),
           onAnimationKey: (animationKey) => setAnimationKey(animationKey),
@@ -763,6 +757,7 @@ export function Clippy() {
             sender: "clippy",
             createdAt: Date.now(),
             references: reply.references,
+            usedKnowledge: reply.usedKnowledge,
           },
         ]);
       } catch (error) {
@@ -778,6 +773,7 @@ export function Clippy() {
           {
             id: crypto.randomUUID(),
             content: `I couldn't get a reply. ${errorMessage}`,
+            isError: true,
             sender: "clippy",
             createdAt: Date.now(),
           },
@@ -796,7 +792,6 @@ export function Clippy() {
       miniChatInput,
       miniChatMessages,
       miniChatScreenshots,
-      isMiniChatKnowledgeEnabled,
       selectedAgent,
       setAnimationKey,
       setStatus,
@@ -1761,39 +1756,7 @@ export function Clippy() {
             className="buddy-mini-chat-voice-error"
           />
           <div className="buddy-mini-chat-footer">
-            {(hasMiniChatKnowledge || settings.handsEnabled) && (
-              <div className="buddy-mini-chat-options">
-                <HandsToggle disabled={isMiniChatBusy} />
-                {hasMiniChatKnowledge && (
-                  <button
-                    type="button"
-                    className={`buddy-mini-chat-option-pill${
-                      isMiniChatKnowledgeEnabled ? " is-active" : ""
-                    }`}
-                    aria-pressed={isMiniChatKnowledgeEnabled}
-                    title={
-                      isMiniChatKnowledgeEnabled
-                        ? "Knowledge mode is on for mini chat"
-                        : "Knowledge mode is off for mini chat"
-                    }
-                    onClick={() => {
-                      void clippyApi.setState(
-                        "settings.useKnowledgeInMiniChat",
-                        !isMiniChatKnowledgeEnabled,
-                      );
-                    }}
-                  >
-                    <span
-                      className={`buddy-mini-chat-option-indicator${
-                        isMiniChatKnowledgeEnabled ? " is-active" : ""
-                      }`}
-                      aria-hidden="true"
-                    />
-                    <span>Knowledge</span>
-                  </button>
-                )}
-              </div>
-            )}
+            <ChatSwitches chat="mini" disabled={isMiniChatBusy} />
             {isMiniChatBusy ? (
               <div className="buddy-mini-chat-shortcuts">
                 <button

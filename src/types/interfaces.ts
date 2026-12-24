@@ -56,6 +56,8 @@ export interface MessageRecord {
   createdAt: number;
   actions?: MessageAction[];
   references?: MessageReference[];
+  // Answered from the user's Knowledge; kept out of tasks that use the PC.
+  usedKnowledge?: boolean;
 }
 
 export interface ChatRecord {

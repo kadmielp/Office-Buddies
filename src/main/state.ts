@@ -1,4 +1,5 @@
 import { syncVoiceShortcut } from "./voice/shortcut";
+import type { ChatSwitchChanges } from "../shared/knowledge";
 import { broadcastStatus as broadcastVoiceStatus } from "./voice/stt";
 import Store from "electron-store";
 import { safeStorage } from "electron";
@@ -165,6 +166,23 @@ export class StateManager {
     }
 
     this.store.set(key as any, value);
+  }
+
+  public setChatSwitches(changes: ChatSwitchChanges) {
+    const keys = [
+      "handsEnabled",
+      "useHandsInChat",
+      "useKnowledgeInChat",
+      "useKnowledgeInMiniChat",
+    ] as const;
+    // One write, so that a message never sees half of a change.
+    this.store.set(
+      Object.fromEntries(
+        keys
+          .filter((key) => typeof changes[key] === "boolean")
+          .map((key) => [`settings.${key}`, changes[key]]),
+      ) as any,
+    );
   }
 
   private ensureCorrectSettingsState() {

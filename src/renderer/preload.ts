@@ -2,6 +2,7 @@
 // https://www.electronjs.org/docs/latest/tutorial/process-model#preload-scripts
 
 import type { HandsTaskUpdate } from "../shared/computer-use";
+import type { ChatSwitchChanges } from "../shared/knowledge";
 import type { VoiceStatus } from "../shared/voice";
 import { contextBridge, Data, ipcRenderer } from "electron";
 import { IpcMessages } from "../shared/ipc-messages";
@@ -106,6 +107,8 @@ const clippyApi: ClippyApi = {
   // State
   getFullState: () => ipcRenderer.invoke(IpcMessages.STATE_GET_FULL),
   getState: (key: string) => ipcRenderer.invoke(IpcMessages.STATE_GET, key),
+  setChatSwitches: (changes: ChatSwitchChanges) =>
+    ipcRenderer.invoke(IpcMessages.CHAT_SWITCHES_SET, changes),
   setState: (key: string, value: any) =>
     ipcRenderer.invoke(IpcMessages.STATE_SET, key, value),
   openStateInEditor: () => ipcRenderer.invoke(IpcMessages.STATE_OPEN_IN_EDITOR),

@@ -1,4 +1,4 @@
-import type { SettingsState } from "./shared-state";
+import type { AiProvider, SettingsState } from "./shared-state";
 
 // Agent harnesses the user brings as the buddy's brain. Each one serves an
 // OpenAI-compatible API, so they share a single code path; adding another
@@ -34,6 +34,20 @@ export const HARNESS_PROVIDERS: Record<HarnessProvider, HarnessDefinition> = {
 
 export function isHarnessProvider(value: unknown): value is HarnessProvider {
   return value === "openclaw" || value === "hermes";
+}
+
+const PROVIDER_LABELS = {
+  openai: "OpenAI",
+  gemini: "Google",
+  maritaca: "Maritaca",
+};
+
+export function getProviderLabel(
+  provider: Exclude<AiProvider, "local">,
+): string {
+  return isHarnessProvider(provider)
+    ? HARNESS_PROVIDERS[provider].label
+    : PROVIDER_LABELS[provider];
 }
 
 export function getHarnessEndpoint(

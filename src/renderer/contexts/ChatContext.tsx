@@ -123,6 +123,8 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       handsEnabled: _handsEnabled,
       handsAsk: _handsAsk,
       useHandsInChat: _useHandsInChat,
+      useKnowledgeInChat: _useKnowledgeInChat,
+      useKnowledgeInMiniChat: _useKnowledgeInMiniChat,
       ...modelSettings
     } = mainChatSettings;
     return JSON.stringify(modelSettings);
@@ -229,7 +231,9 @@ export function ChatProvider({ children }: { children: ReactNode }) {
 
   const loadModel = useCallback(
     async (initialPrompts: LanguageModelPrompt[] = []) => {
-      const shouldShowLoadThinking = status !== "welcome";
+      // Saving any setting gets here, also in the middle of a reply (a Knowledge
+      // lookup saves its source's status): leave that reply's status alone.
+      const shouldShowLoadThinking = status === "idle";
 
       if (shouldShowLoadThinking) {
         setStatus("thinking");
@@ -517,6 +521,7 @@ function messageRecordFromMessage(message: Message): MessageRecord {
     createdAt: message.createdAt,
     actions: message.actions,
     references: message.references,
+    usedKnowledge: message.usedKnowledge,
   };
 }
 

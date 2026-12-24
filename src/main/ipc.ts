@@ -11,6 +11,7 @@ import { pointAt } from "./computer-use/point";
 import { stopHandsTasks, trackHandsTask } from "./computer-use/task";
 import { errorText } from "./helpers/error-text";
 import { isHandsActive } from "../shared/computer-use";
+import type { ChatSwitchChanges } from "../shared/knowledge";
 import {
   app,
   clipboard,
@@ -203,6 +204,11 @@ export function setupIpcListeners() {
   );
   ipcMain.handle(IpcMessages.STATE_SET, (_, key: string, value: any) =>
     getStateManager().setStateValue(key, value),
+  );
+  ipcMain.handle(
+    IpcMessages.CHAT_SWITCHES_SET,
+    (_, changes: ChatSwitchChanges) =>
+      getStateManager().setChatSwitches(changes),
   );
   ipcMain.handle(IpcMessages.STATE_GET, (_, key: string) =>
     getStateManager().getStateValueForRenderer(key),

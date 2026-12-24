@@ -115,12 +115,11 @@ export function Chat() {
 
     try {
       const reply = await streamAssistantReply({
-        settings,
+        chat: "chat",
         selectedAgent: settings.selectedAgent || "Clippy",
         history,
         input: userMessage.content || "",
         requestUUID,
-        hands: isHandsActive(settings),
         onResponding: () => setStatus("responding"),
         onChunk: (content) => setStreamingMessageContent(content),
         onAnimationKey: (animationKey) => setAnimationKey(animationKey),
@@ -149,6 +148,7 @@ export function Chat() {
         sender: "clippy",
         createdAt: Date.now(),
         references: reply.references,
+        usedKnowledge: reply.usedKnowledge,
       };
 
       addMessage(assistantMessage);

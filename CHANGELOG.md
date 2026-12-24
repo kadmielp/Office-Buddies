@@ -9,6 +9,8 @@ All notable changes to this project will be documented in this file.
 - Empty chats open with the buddy asking what you would like to do, with a few options to click.
 - `New chat` in the chat window's title bar, and `Back` to return to the chat from Chats and Options.
 - `Try again` when a reply fails or is stopped before any text arrives.
+- A `Knowledge` switch in the main chat, off until you turn it on, to answer from your files, Notion and Confluence. It shows once you have added something in Options > Knowledge.
+- Both chats say so when parts of your Knowledge are sent to an online model.
 - Computer use: choose when the buddy asks first in Settings > Advanced: before risky actions (the default), before every action, or never.
 - Computer use: when the buddy needs your permission, it walks over to the button, points at it and puts a ring around it. The card asks in plain words ("Click "Delete" in Notepad?"), shows the time left, and can allow the same action for the rest of the task.
 - Computer use: a `Use this PC` switch beside the message box in both chats, to talk without the buddy touching your apps.
@@ -25,6 +27,8 @@ All notable changes to this project will be documented in this file.
 - Computer use: these now ask first as well: pressing Enter in a message or form, risky buttons in Portuguese, websites you didn't name, address bars, and opening terminals or unknown programs and files.
 - Computer use: each step shows while it happens instead of after it, and steps that failed or were not allowed say so.
 - Images in replies are shown as links instead of loading by themselves.
+- `Knowledge` and `Use this PC` can't be on together, so that a web page can't talk the buddy into typing your notes somewhere. Turning one on turns the other off; if both were on, `Use this PC` stays on.
+- While `Knowledge` is off, earlier answers that came from it are not sent to the model again.
 
 ### Fixed
 
@@ -37,6 +41,8 @@ All notable changes to this project will be documented in this file.
 - Computer use: Gemini chats failed on every message while it was turned on.
 - Computer use: long tasks no longer overflow a local model's memory, and what the buddy types is no longer written to the log.
 - Errors in the mini chat are in English.
+- `Stop` no longer turns back into `Send` when a setting is saved, or a Knowledge source is looked up, while a reply is on its way.
+- Errors from a model provider are no longer sent along with the next mini chat message.
 
 ## [0.9.0] - 2026-11-11
 

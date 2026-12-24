@@ -10,44 +10,61 @@ import {
 } from "../ai-provider-client";
 import { clippyApi } from "../clippyApi";
 import { Message } from "../features/chat/Message";
-import { SettingsState } from "../../shared/shared-state";
+import { isHandsActive } from "../../shared/computer-use";
+import {
+  isKnowledgeActive,
+  KnowledgeChat,
+  withoutKnowledgeAnswers,
+} from "../../shared/knowledge";
 import {
   DynamicKnowledgeContextResult,
   MessageReference,
 } from "../../types/interfaces";
 
 type StreamAssistantReplyArgs = {
-  settings: SettingsState;
+  // Which chat asks: each has its own Knowledge switch.
+  chat: KnowledgeChat;
   selectedAgent: string;
   history: Message[];
   input: string;
   requestUUID: string;
-  hands?: boolean;
   onResponding?: () => void;
   onChunk: (content: string) => void;
   onAnimationKey?: (animationKey: string) => void;
 };
 
 export async function streamAssistantReply({
-  settings,
+  chat,
   selectedAgent,
   history,
   input,
   requestUUID,
-  hands,
   onResponding,
   onChunk,
   onAnimationKey,
 }: StreamAssistantReplyArgs): Promise<{
   content: string;
   references: MessageReference[];
+  usedKnowledge?: boolean;
 }> {
+  // Asked for here rather than taken from the screen: a switch clicked just before
+  // sending is saved by now, but may not have been drawn yet.
+  const state = await prepareUnlessAborted(
+    requestUUID,
+    clippyApi.getFullState(),
+  );
+  if (!state) return { content: "", references: [] };
+
+  const knowledgeEnabled = isKnowledgeActive(state.settings, chat);
+  const settings = {
+    ...state.settings,
+    useKnowledgeAtStart: knowledgeEnabled,
+  };
+
   let knowledgeContextResult: DynamicKnowledgeContextResult = {
     promptContext: "",
     references: [],
   };
-  const knowledgeEnabled = Boolean(settings.useKnowledgeAtStart);
-
   if (knowledgeEnabled) {
     try {
       const result = await prepareUnlessAborted(
@@ -72,13 +89,16 @@ export async function streamAssistantReply({
     systemPrompt,
     // Leave out failed or stopped requests the user moved on from: the
     // provider would join them to the new one and carry them out.
-    history: history.filter(
+    history: (knowledgeEnabled
+      ? history
+      : withoutKnowledgeAnswers(history)
+    ).filter(
       (message, index) =>
         message.sender !== "user" || history[index + 1]?.sender !== "user",
     ),
     input,
     requestUUID,
-    hands,
+    hands: isHandsActive(settings),
   });
 
   const resolve = createAnimationResolver(getChatAnimationKeys(selectedAgent));
@@ -110,5 +130,6 @@ export async function streamAssistantReply({
   return {
     content: filteredContent,
     references: knowledgeContextResult.references,
+    usedKnowledge: knowledgeEnabled,
   };
 }

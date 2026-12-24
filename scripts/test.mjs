@@ -20,6 +20,12 @@ const STUBS = [
     /^\.\.\/agent-events$/,
     `exports.requestInAppDecision = (item) => globalThis.fakeDecision(item);`,
   ],
+  [/\/clippyApi$/, "exports.clippyApi = globalThis.fakeClippyApi;"],
+  [
+    /\/agent-packs$/,
+    `exports.getChatAnimationKeys = exports.getAnimationKeysBrackets = () => [];
+     exports.getAgentPack = () => ({ animations: {} });`,
+  ],
   [/^\.\/point$/, "exports.stopPointing = () => {};"],
   [
     /^\.\.\/logger$/,

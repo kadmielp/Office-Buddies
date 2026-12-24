@@ -1,16 +1,7 @@
 import { useBubbleView } from "../../contexts/BubbleViewContext";
 import { useSharedState } from "../../contexts/SharedStateContext";
 import { formatModelName } from "../../helpers/format-model-name";
-import {
-  HARNESS_PROVIDERS,
-  isHarnessProvider,
-} from "../../../shared/agent-harness";
-
-const PROVIDER_LABELS = {
-  openai: "OpenAI",
-  gemini: "Google",
-  maritaca: "Maritaca",
-};
+import { getProviderLabel } from "../../../shared/agent-harness";
 
 export function ModelStatusField() {
   const { settings } = useSharedState();
@@ -23,9 +14,7 @@ export function ModelStatusField() {
   if (provider === "local") {
     label = model ? `${formatModelName(model)} · Local` : "No model selected";
   } else {
-    const providerLabel = isHarnessProvider(provider)
-      ? HARNESS_PROVIDERS[provider].label
-      : PROVIDER_LABELS[provider];
+    const providerLabel = getProviderLabel(provider);
     label = model ? `${model} · ${providerLabel}` : providerLabel;
   }
 

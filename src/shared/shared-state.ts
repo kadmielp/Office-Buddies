@@ -109,6 +109,8 @@ export interface SettingsState {
   // Global shortcut that starts and stops listening (Electron accelerator).
   voiceShortcut?: string;
   useKnowledgeAtStart?: boolean;
+  // The Knowledge switches of the two chats; see shared/knowledge.ts.
+  useKnowledgeInChat?: boolean;
   useKnowledgeInMiniChat?: boolean;
   knowledgeFiles?: KnowledgeFileSource[];
   knowledgeSources?: KnowledgeSource[];
@@ -178,6 +180,7 @@ export const DEFAULT_SETTINGS: SettingsState = {
   enableProactiveMessages: false,
   proactivePort: 5050,
   useKnowledgeAtStart: false,
+  useKnowledgeInChat: false,
   useKnowledgeInMiniChat: true,
   knowledgeFiles: [],
   knowledgeSources: [],

@@ -1,4 +1,5 @@
 import type { HandsTaskUpdate } from "../shared/computer-use";
+import type { ChatSwitchChanges } from "../shared/knowledge";
 import type { PointDirection } from "../shared/point-placement";
 import type { VoiceStatus, VoiceTranscription } from "../shared/voice";
 import {
@@ -105,6 +106,7 @@ export type ClippyApi = {
   getFullState: () => Promise<SharedState>;
   getState: (key: string) => Promise<any>;
   setState: (key: string, value: any) => Promise<void>;
+  setChatSwitches: (changes: ChatSwitchChanges) => Promise<void>;
   openStateInEditor: () => Promise<void>;
   // Debug
   offDebugStateChanged: () => void;

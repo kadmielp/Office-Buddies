@@ -2,7 +2,7 @@
 
 All notable changes to this project will be documented in this file.
 
-## [Unreleased]
+## [0.10.0] - 2026-12-24
 
 ### Added
 
@@ -29,6 +29,7 @@ All notable changes to this project will be documented in this file.
 - Images in replies are shown as links instead of loading by themselves.
 - `Knowledge` and `Use this PC` can't be on together, so that a web page can't talk the buddy into typing your notes somewhere. Turning one on turns the other off; if both were on, `Use this PC` stays on.
 - While `Knowledge` is off, earlier answers that came from it are not sent to the model again.
+- Updated build dependencies with security and bug fixes.
 
 ### Fixed
 

@@ -234,7 +234,7 @@ Animation files live at `assets/agents/<Agent>/agent.js`.
 ### Animation Studio (Recommended)
 
 <p align="center">
-  <img src="assets/screenshots/animation_studio.png" alt="Logo" width="512" />
+  <img src="assets/screenshots/animation_studio.png" alt="Animation Studio" width="512" />
 </p>
 <p align="center">
 

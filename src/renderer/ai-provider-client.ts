@@ -31,7 +31,6 @@ export type LanguageModelCreateOptions = {
   initialPrompts?: LanguageModelPrompt[];
 };
 
-const remoteAbortControllers = new Map<string, AbortController>();
 let localSessionOperation: Promise<unknown> = Promise.resolve();
 
 function queueLocalSessionOperation<T>(operation: () => Promise<T>) {
@@ -72,10 +71,6 @@ export function abortProviderRequest(
   requestUUID: string,
 ) {
   clippyApi.abortRemoteProvider(requestUUID);
-
-  const controller = remoteAbortControllers.get(requestUUID);
-  controller?.abort();
-  remoteAbortControllers.delete(requestUUID);
 }
 
 export function getProviderReadiness(
@@ -137,103 +132,11 @@ export async function* promptStreamingWithProvider(args: {
 }): AsyncGenerator<string> {
   const provider = (args.settings.aiProvider || "local") as ProviderName;
 
-  const controller = new AbortController();
-  remoteAbortControllers.set(args.requestUUID, controller);
+  const chunks: string[] = [];
+  let isDone = false;
+  let error: string | null = null;
+  let resolveNext: (() => void) | null = null;
 
-  try {
-    if (
-      provider === "local" ||
-      provider === "openai" ||
-      isHarnessProvider(provider) ||
-      args.hands
-    ) {
-      const chunks: string[] = [];
-      let isDone = false;
-      let error: string | null = null;
-      let resolveNext: (() => void) | null = null;
-
-      const history = args.history.map((msg) => ({
-        id: msg.id,
-        sender: msg.sender,
-        content: msg.content,
-        imageDataUrls: msg.imageDataUrls,
-        createdAt: msg.createdAt,
-      }));
-
-      clippyApi.promptRemoteProvider({
-        provider: provider as any,
-        systemPrompt: args.systemPrompt,
-        history,
-        requestUUID: args.requestUUID,
-        hands: args.hands,
-        onChunk: (chunk) => {
-          chunks.push(chunk);
-          if (resolveNext) {
-            resolveNext();
-            resolveNext = null;
-          }
-        },
-        onDone: () => {
-          isDone = true;
-          if (resolveNext) {
-            resolveNext();
-            resolveNext = null;
-          }
-        },
-        onError: (err) => {
-          error = err;
-          if (resolveNext) {
-            resolveNext();
-            resolveNext = null;
-          }
-        },
-      });
-
-      while (!isDone || chunks.length > 0) {
-        if (error) throw new Error(error);
-        if (chunks.length > 0) {
-          yield chunks.shift()!;
-        } else {
-          await new Promise<void>((resolve) => {
-            resolveNext = resolve;
-          });
-        }
-      }
-      return;
-    }
-
-    // Fallback for others (Gemini/Maritaca non-streaming for now)
-    const text = await promptRemoteProvider({
-      provider,
-      settings: args.settings,
-      systemPrompt: args.systemPrompt,
-      history: args.history,
-      signal: controller.signal,
-    });
-
-    yield text;
-  } finally {
-    remoteAbortControllers.delete(args.requestUUID);
-  }
-}
-
-async function promptRemoteProvider(args: {
-  provider: ProviderName;
-  settings: SettingsState;
-  systemPrompt: string;
-  history: Message[];
-  signal: AbortSignal;
-}): Promise<string> {
-  if (args.signal.aborted) {
-    throw new Error("Request aborted");
-  }
-
-  const provider = args.provider as
-    | "openai"
-    | "gemini"
-    | "maritaca"
-    | "openclaw"
-    | "hermes";
   const history = args.history.map((msg) => ({
     id: msg.id,
     sender: msg.sender,
@@ -242,17 +145,45 @@ async function promptRemoteProvider(args: {
     createdAt: msg.createdAt,
   }));
 
-  const result = clippyApi.promptRemoteProvider({
+  clippyApi.promptRemoteProvider({
     provider: provider as any,
     systemPrompt: args.systemPrompt,
     history,
+    requestUUID: args.requestUUID,
+    hands: args.hands,
+    onChunk: (chunk) => {
+      chunks.push(chunk);
+      if (resolveNext) {
+        resolveNext();
+        resolveNext = null;
+      }
+    },
+    onDone: () => {
+      isDone = true;
+      if (resolveNext) {
+        resolveNext();
+        resolveNext = null;
+      }
+    },
+    onError: (err) => {
+      error = err;
+      if (resolveNext) {
+        resolveNext();
+        resolveNext = null;
+      }
+    },
   });
 
-  if (result instanceof Promise) {
-    return result;
+  while (!isDone || chunks.length > 0) {
+    if (error) throw new Error(error);
+    if (chunks.length > 0) {
+      yield chunks.shift()!;
+    } else {
+      await new Promise<void>((resolve) => {
+        resolveNext = resolve;
+      });
+    }
   }
-
-  return "";
 }
 
 export function initialPromptsFromMessages(messages: Message[]) {

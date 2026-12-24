@@ -242,6 +242,7 @@ async function promptOpenAiCompatible(args: {
   systemPrompt: string;
   history: MessageRecord[];
   includeImages?: boolean;
+  signal?: AbortSignal;
 }) {
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
@@ -269,7 +270,12 @@ async function promptOpenAiCompatible(args: {
     body.metadata = { reply_to: "bubble" };
   }
 
-  const response = await postChatCompletion(args.endpoint, headers, body);
+  const response = await postChatCompletion(
+    args.endpoint,
+    headers,
+    body,
+    args.signal,
+  );
 
   const payload = await response.json();
   return getOpenAiCompatibleText(payload);
@@ -620,6 +626,7 @@ export async function promptRemoteProvider(args: {
   settings: SettingsState;
   systemPrompt: string;
   history: MessageRecord[];
+  signal?: AbortSignal;
 }): Promise<string> {
   if (args.provider === "local") {
     const endpoint = await ensureLocalModel(args.settings);
@@ -636,6 +643,7 @@ export async function promptRemoteProvider(args: {
       maxTokens: -1,
       systemPrompt: prompt.systemPrompt,
       history: prompt.history,
+      signal: args.signal,
     });
   }
 
@@ -649,6 +657,7 @@ export async function promptRemoteProvider(args: {
       systemPrompt: args.systemPrompt,
       history: args.history,
       includeImages: true,
+      signal: args.signal,
     });
   }
 
@@ -664,6 +673,7 @@ export async function promptRemoteProvider(args: {
       systemPrompt: args.systemPrompt,
       history: args.history,
       includeImages: true,
+      signal: args.signal,
     });
   }
 
@@ -685,8 +695,10 @@ export async function promptRemoteProvider(args: {
           maxTokens: resolveRemoteMaxTokens(args.settings),
           systemPrompt: args.systemPrompt,
           history: args.history,
+          signal: args.signal,
         });
       } catch (error) {
+        if (args.signal?.aborted) throw error;
         lastError = error;
       }
     }
@@ -712,6 +724,7 @@ export async function promptRemoteProvider(args: {
         temperature: args.settings.temperature,
       },
     }),
+    signal: args.signal,
   });
 
   if (!response.ok) {

@@ -717,6 +717,9 @@ export function Clippy() {
         onAnimationKey: (animationKey) => setAnimationKey(animationKey),
       });
 
+      // Stopped before any text arrived: there is nothing to show.
+      if (!reply.content.trim()) return;
+
       setMiniChatMessages((prevMessages) => [
         ...prevMessages,
         {
